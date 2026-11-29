@@ -2,68 +2,66 @@
 
 namespace App\Filament\Pages;
 
-use Exception;
-use Log;
 use App\Models\Project;
 use App\Models\Ticket;
+use App\Services\ProjectAccessService;
 use Auth;
 use Carbon\Carbon;
-use Filament\Pages\Page;
-use Filament\Notifications\Notification;
-use Illuminate\Support\Collection;
+use Exception;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Support\Collection;
+use Log;
 
 class TicketTimeline extends Page implements HasForms
 {
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calendar';
+
     protected static ?string $navigationLabel = 'Ticket Timeline';
+
     protected static ?string $title = 'Ticket Timeline';
+
     protected static ?int $navigationSort = 6;
+
     protected string $view = 'filament.pages.ticket-timeline';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Project Management';
+
     protected static ?string $slug = 'ticket-timeline/{project_id?}';
 
     public function getSubheading(): ?string
     {
         return 'View project tickets in Gantt chart timeline';
     }
+
     public ?string $projectId = null;
+
     public Collection $projects;
+
     public ?Project $selectedProject = null;
 
     public string $searchProject = '';
 
     protected $listeners = [
-        'refreshData' => '$refresh'
+        'refreshData' => '$refresh',
     ];
 
     public function mount($project_id = null): void
     {
         try {
-            $user = Auth::user();
-
-            if ($user->hasRole('super_admin')) {
-                $this->projects = Project::orderByRaw('pinned_date IS NULL')
-                    ->orderBy('pinned_date', 'desc')
-                    ->orderBy('name')
-                    ->get();
-            } else {
-                $this->projects = $user->projects()
-                    ->orderByRaw('pinned_date IS NULL')
-                    ->orderBy('pinned_date', 'desc')
-                    ->orderBy('name')
-                    ->get();
-            }
+            $this->projects = app(ProjectAccessService::class)
+                ->accessibleForUser(Auth::user());
 
             if ($project_id && $this->projects->contains('id', $project_id)) {
                 $this->projectId = (string) $project_id;
                 $this->selectedProject = Project::find($project_id);
             }
         } catch (Exception $e) {
-            Log::error('Error in TicketTimeline mount: ' . $e->getMessage());
+            Log::error('Error in TicketTimeline mount: '.$e->getMessage());
 
             Notification::make()
                 ->title('Error loading page')
@@ -74,14 +72,7 @@ class TicketTimeline extends Page implements HasForms
 
     public function getFilteredProjectsProperty(): Collection
     {
-        if (empty($this->searchProject)) {
-            return $this->projects;
-        }
-
-        return $this->projects->filter(function ($project) {
-            return str_contains(strtolower($project->name), strtolower($this->searchProject)) ||
-                str_contains(strtolower($project->ticket_prefix ?? ''), strtolower($this->searchProject));
-        });
+        return app(ProjectAccessService::class)->filterBySearch($this->projects, $this->searchProject);
     }
 
     public function updatedProjectId($value): void
@@ -122,7 +113,7 @@ class TicketTimeline extends Page implements HasForms
 
     public function getTicketsProperty(): Collection
     {
-        if (!$this->projectId) {
+        if (! $this->projectId) {
             return collect();
         }
 
@@ -136,7 +127,7 @@ class TicketTimeline extends Page implements HasForms
 
     public function getGanttDataProperty(): array
     {
-        if (!$this->selectedProject) {
+        if (! $this->selectedProject) {
             return ['data' => [], 'links' => []];
         }
 
@@ -150,7 +141,7 @@ class TicketTimeline extends Page implements HasForms
             $now = Carbon::now();
 
             foreach ($tickets as $ticket) {
-                if (!$ticket->due_date) {
+                if (! $ticket->due_date) {
                     continue;
                 }
 
@@ -178,36 +169,38 @@ class TicketTimeline extends Page implements HasForms
                         'color' => $isOverdue ? '#ef4444' : ($ticket->status->color ?? '#3b82f6'),
                         'textColor' => '#ffffff',
                         'status' => $ticket->status->name ?? 'Unknown',
-                        'is_overdue' => $isOverdue
+                        'is_overdue' => $isOverdue,
                     ];
 
                     $ganttTasks[] = $taskData;
 
                 } catch (Exception $e) {
-                    Log::error('Error processing ticket ' . $ticket->id . ': ' . $e->getMessage());
+                    Log::error('Error processing ticket '.$ticket->id.': '.$e->getMessage());
+
                     continue;
                 }
             }
 
             return [
                 'data' => $ganttTasks,
-                'links' => []
+                'links' => [],
             ];
 
         } catch (Exception $e) {
-            Log::error('Error generating gantt data: ' . $e->getMessage());
+            Log::error('Error generating gantt data: '.$e->getMessage());
+
             return ['data' => [], 'links' => []];
         }
     }
 
     private function truncateName($name, $length = 50): string
     {
-        return strlen($name) > $length ? substr($name, 0, $length) . '...' : $name;
+        return strlen($name) > $length ? substr($name, 0, $length).'...' : $name;
     }
 
     private function getSimpleProgress($statusName): int
     {
-        if (!$this->selectedProject || empty($statusName)) {
+        if (! $this->selectedProject || empty($statusName)) {
             return 0;
         }
 
@@ -222,7 +215,7 @@ class TicketTimeline extends Page implements HasForms
 
             $currentStatus = $statuses->firstWhere('name', $statusName);
 
-            if (!$currentStatus) {
+            if (! $currentStatus) {
                 return 0;
             }
 
@@ -239,7 +232,8 @@ class TicketTimeline extends Page implements HasForms
 
             return (int) round(max(0, min(100, $progress)));
         } catch (Exception $e) {
-            Log::error('Error calculating progress: ' . $e->getMessage());
+            Log::error('Error calculating progress: '.$e->getMessage());
+
             return 0;
         }
     }

@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use Exception;
 use App\Mail\ProjectAssignmentNotification;
 use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
+use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -19,22 +19,20 @@ class NotificationService
     {
         $ticket = $comment->ticket;
         $commenter = $comment->user;
-        
-        $usersToNotify = $this->getUsersToNotifyForComment($ticket, $commenter);
-        
-        foreach ($usersToNotify as $user) {
-            Notification::create([
-                'user_id' => $user->id,
-                'type' => 'comment_added',
-                'title' => 'New Comment on Ticket',
-                'message' => "{$commenter->name} added a comment on ticket {$ticket->title}",
-                'data' => [
+
+        foreach ($this->getUsersToNotifyForComment($ticket, $commenter) as $user) {
+            $this->persist(
+                userId: $user->id,
+                type: 'comment_added',
+                title: 'New Comment on Ticket',
+                message: "{$commenter->name} added a comment on ticket {$ticket->title}",
+                data: [
                     'ticket_id' => $ticket->id,
                     'comment_id' => $comment->id,
                     'commenter_id' => $commenter->id,
                     'commenter_name' => $commenter->name,
                 ],
-            ]);
+            );
         }
     }
 
@@ -42,36 +40,34 @@ class NotificationService
     {
         $ticket = $comment->ticket;
         $commenter = $comment->user;
-        
-        $usersToNotify = $this->getUsersToNotifyForComment($ticket, $commenter);
-        
-        foreach ($usersToNotify as $user) {
-            Notification::create([
-                'user_id' => $user->id,
-                'type' => 'comment_updated',
-                'title' => 'Comment Updated',
-                'message' => "{$commenter->name} updated a comment on ticket {$ticket->title}",
-                'data' => [
+
+        foreach ($this->getUsersToNotifyForComment($ticket, $commenter) as $user) {
+            $this->persist(
+                userId: $user->id,
+                type: 'comment_updated',
+                title: 'Comment Updated',
+                message: "{$commenter->name} updated a comment on ticket {$ticket->title}",
+                data: [
                     'ticket_id' => $ticket->id,
                     'comment_id' => $comment->id,
                     'commenter_id' => $commenter->id,
                     'commenter_name' => $commenter->name,
                 ],
-            ]);
+            );
         }
     }
 
     private function getUsersToNotifyForComment(Ticket $ticket, User $commenter): Collection
     {
         $usersToNotify = collect();
-        
+
         if ($ticket->creator && $ticket->creator->id !== $commenter->id) {
             $usersToNotify->push($ticket->creator);
         }
-        
+
         $assignedUsers = $ticket->assignees()->where('users.id', '!=', $commenter->id)->get();
         $usersToNotify = $usersToNotify->merge($assignedUsers);
-        
+
         $commenters = $ticket->comments()
             ->with('user')
             ->where('user_id', '!=', $commenter->id)
@@ -79,48 +75,58 @@ class NotificationService
             ->pluck('user')
             ->unique('id');
         $usersToNotify = $usersToNotify->merge($commenters);
-        
+
         return $usersToNotify->unique('id');
+    }
+
+    private function persist(int $userId, string $type, string $title, string $message, array $data): Notification
+    {
+        return Notification::create([
+            'user_id' => $userId,
+            'type' => $type,
+            'title' => $title,
+            'message' => $message,
+            'data' => $data,
+        ]);
     }
 
     public function markAsRead(int $notificationId, int $userId): bool
     {
-        $notification = Notification::where('id', $notificationId)
-            ->where('user_id', $userId)
-            ->first();
-            
+        $notification = Notification::forUser($userId)->where('id', $notificationId)->first();
+
         if ($notification) {
             $notification->markAsRead();
+
             return true;
         }
-        
+
         return false;
     }
 
     public function markAllAsRead(int $userId): void
     {
-        Notification::where('user_id', $userId)
-            ->whereNull('read_at')
+        Notification::forUser($userId)
+            ->unread()
             ->update(['read_at' => now()]);
     }
 
     public function notifyProjectAssignment(Project $project, User $assignedUser, User $assignedBy): void
     {
         try {
-            Notification::create([
-                'user_id' => $assignedUser->id,
-                'type' => 'project_assigned',
-                'title' => 'Added to Project',
-                'message' => "You have been added to project '{$project->name}' by {$assignedBy->name}",
-                'data' => [
+            $this->persist(
+                userId: $assignedUser->id,
+                type: 'project_assigned',
+                title: 'Added to Project',
+                message: "You have been added to project '{$project->name}' by {$assignedBy->name}",
+                data: [
                     'project_id' => $project->id,
                     'project_name' => $project->name,
                     'assigned_by_id' => $assignedBy->id,
                     'assigned_by_name' => $assignedBy->name,
                 ],
-            ]);
+            );
         } catch (Exception $e) {
-            Log::error('Failed to create in-app notification: ' . $e->getMessage(), [
+            Log::error('Failed to create in-app notification: '.$e->getMessage(), [
                 'project_id' => $project->id,
                 'user_id' => $assignedUser->id,
             ]);
@@ -131,7 +137,7 @@ class NotificationService
             Mail::to($assignedUser->email)->send($mail);
         } catch (Exception $e) {
             // Log error but don't fail the assignment
-            Log::error('Failed to send project assignment email: ' . $e->getMessage(), [
+            Log::error('Failed to send project assignment email: '.$e->getMessage(), [
                 'project_id' => $project->id,
                 'user_id' => $assignedUser->id,
                 'assigned_by_id' => $assignedBy->id,
@@ -142,17 +148,17 @@ class NotificationService
 
     public function notifyProjectRemoval(Project $project, User $removedUser, User $removedBy): void
     {
-        Notification::create([
-            'user_id' => $removedUser->id,
-            'type' => 'project_removed',
-            'title' => 'Removed from Project',
-            'message' => "You have been removed from project '{$project->name}' by {$removedBy->name}",
-            'data' => [
+        $this->persist(
+            userId: $removedUser->id,
+            type: 'project_removed',
+            title: 'Removed from Project',
+            message: "You have been removed from project '{$project->name}' by {$removedBy->name}",
+            data: [
                 'project_id' => $project->id,
                 'project_name' => $project->name,
                 'removed_by_id' => $removedBy->id,
                 'removed_by_name' => $removedBy->name,
             ],
-        ]);
+        );
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\Ticket;
+use App\Services\TicketAccessService;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -22,13 +23,8 @@ class TicketPolicy
         if (! $authUser->can('view_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id
-            || $ticket->assignees()->where('users.id', $authUser->id)->exists()
-            || $ticket->project->members()->where('users.id', $authUser->id)->exists();
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'view');
     }
 
     public function create(AuthUser $authUser): bool
@@ -41,12 +37,8 @@ class TicketPolicy
         if (! $authUser->can('update_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id
-            || $ticket->assignees()->where('users.id', $authUser->id)->exists();
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'update');
     }
 
     public function delete(AuthUser $authUser, Ticket $ticket): bool
@@ -54,11 +46,8 @@ class TicketPolicy
         if (! $authUser->can('delete_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id;
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'delete');
     }
 
     public function restore(AuthUser $authUser, Ticket $ticket): bool
@@ -66,11 +55,8 @@ class TicketPolicy
         if (! $authUser->can('restore_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id;
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'restore');
     }
 
     public function forceDelete(AuthUser $authUser, Ticket $ticket): bool
@@ -78,11 +64,8 @@ class TicketPolicy
         if (! $authUser->can('force_delete_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id;
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'forceDelete');
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -100,13 +83,8 @@ class TicketPolicy
         if (! $authUser->can('replicate_ticket')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $ticket->created_by === $authUser->id
-            || $ticket->assignees()->where('users.id', $authUser->id)->exists()
-            || $ticket->project->members()->where('users.id', $authUser->id)->exists();
+        return app(TicketAccessService::class)->authorize($authUser, $ticket, 'replicate');
     }
 
     public function reorder(AuthUser $authUser): bool

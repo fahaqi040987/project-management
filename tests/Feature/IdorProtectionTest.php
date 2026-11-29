@@ -230,7 +230,7 @@ it('returns 403 when a non-member opens the board of another project', function 
     $project = makeProject();
 
     $this->actingAs($user)
-        ->get('/admin/project-board/' . $project->id)
+        ->get('/admin/project-board/'.$project->id)
         ->assertForbidden();
 });
 
@@ -243,6 +243,6 @@ it('allows a member to open the board of their project', function () {
     attachMember($project, $user);
 
     $this->actingAs($user)
-        ->get('/admin/project-board/' . $project->id)
+        ->get('/admin/project-board/'.$project->id)
         ->assertOk();
 });

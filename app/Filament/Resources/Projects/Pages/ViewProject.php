@@ -32,7 +32,7 @@ class ViewProject extends ViewRecord
                 ->label('External Dashboard')
                 ->icon('heroicon-o-globe-alt')
                 ->color('success')
-                ->visible(fn () => auth()->user()->hasRole('super_admin'))
+                ->visible(fn () => auth()->user()->isSuperAdmin())
                 ->modalHeading('External Dashboard Access')
                 ->modalDescription('Share these credentials with external users to access the project dashboard.')
                 ->modalContent(function () {
@@ -61,7 +61,7 @@ class ViewProject extends ViewRecord
 
     public function regenerateExternalAccess(): void
     {
-        if (! auth()->user()->hasRole('super_admin')) {
+        if (! auth()->user()->isSuperAdmin()) {
             return;
         }
 

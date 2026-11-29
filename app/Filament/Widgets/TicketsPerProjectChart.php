@@ -2,66 +2,49 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\Project;
-use App\Models\Ticket;
 use Filament\Widgets\ChartWidget;
-use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
-use Illuminate\Support\Facades\DB;
 
 class TicketsPerProjectChart extends ChartWidget
 {
-    use HasWidgetShield;
+    use HasShieldedVisibility;
 
-    public static function canView(): bool
-    {
-        $user = auth()->user();
-        $isSuperAdmin = $user && (
-            (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) || 
-            (isset($user->role) && $user->role === 'super_admin')
-        );
-
-        if ($isSuperAdmin) {
-            return true;
-        }
-
-        return $user?->can('widget_' . class_basename(static::class)) ?? false;
-    }
-    
     protected ?string $heading = 'Number of tickets per project';
-    
+
     protected static ?int $sort = 2;
-    
-    protected int | string | array $columnSpan = [
+
+    protected int|string|array $columnSpan = [
         'md' => 2,
         'xl' => 1,
     ];
-    
+
     protected ?string $maxHeight = '300px';
-    
+
     protected ?string $pollingInterval = '30s';
-    
+
     protected function getData(): array
     {
         $user = auth()->user();
-        $isSuperAdmin = $user->hasRole('super_admin');
-        
+        $isSuperAdmin = $user->isSuperAdmin();
+
         // Query projects based on user role
         $projectsQuery = Project::query()
             ->withCount('tickets')
             ->orderBy('name');
-            
-        if (!$isSuperAdmin) {
+
+        if (! $isSuperAdmin) {
             $projectsQuery->whereHas('members', function ($query) use ($user) {
                 $query->where('users.id', $user->id);
             });
         }
-        
+
         $projects = $projectsQuery->get();
-        
+
         // Prepare data for chart
         $labels = $projects->pluck('name')->toArray();
         $data = $projects->pluck('tickets_count')->toArray();
-        
+
         // Generate colors for each bar
         $colors = [];
         $baseColors = [
@@ -76,11 +59,11 @@ class TicketsPerProjectChart extends ChartWidget
             '#EC4899', // Pink
             '#6B7280', // Gray
         ];
-        
+
         for ($i = 0; $i < count($labels); $i++) {
             $colors[] = $baseColors[$i % count($baseColors)];
         }
-        
+
         return [
             'datasets' => [
                 [
@@ -94,12 +77,12 @@ class TicketsPerProjectChart extends ChartWidget
             'labels' => $labels,
         ];
     }
-    
+
     protected function getType(): string
     {
         return 'bar';
     }
-    
+
     protected function getOptions(): array
     {
         return [

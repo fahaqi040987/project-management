@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -22,11 +23,8 @@ class ProjectPolicy
         if (! $authUser->can('view_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function create(AuthUser $authUser): bool
@@ -39,11 +37,8 @@ class ProjectPolicy
         if (! $authUser->can('update_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function delete(AuthUser $authUser, Project $project): bool
@@ -51,11 +46,8 @@ class ProjectPolicy
         if (! $authUser->can('delete_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function restore(AuthUser $authUser, Project $project): bool
@@ -63,11 +55,8 @@ class ProjectPolicy
         if (! $authUser->can('restore_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function forceDelete(AuthUser $authUser, Project $project): bool
@@ -75,11 +64,8 @@ class ProjectPolicy
         if (! $authUser->can('force_delete_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -97,11 +83,8 @@ class ProjectPolicy
         if (! $authUser->can('replicate_project')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
-            return true;
-        }
 
-        return $project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->canAccess($authUser, $project);
     }
 
     public function reorder(AuthUser $authUser): bool

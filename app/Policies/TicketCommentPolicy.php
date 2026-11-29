@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\TicketComment;
+use App\Services\ProjectAccessService;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -22,11 +23,12 @@ class TicketCommentPolicy
         if (! $authUser->can('view_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
-        return $ticketComment->ticket->project->members()->where('users.id', $authUser->id)->exists();
+        return app(ProjectAccessService::class)->isMember($ticketComment->ticket->project, $authUser);
     }
 
     public function create(AuthUser $authUser): bool
@@ -39,7 +41,8 @@ class TicketCommentPolicy
         if (! $authUser->can('update_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -51,7 +54,8 @@ class TicketCommentPolicy
         if (! $authUser->can('delete_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -63,7 +67,8 @@ class TicketCommentPolicy
         if (! $authUser->can('restore_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -75,7 +80,8 @@ class TicketCommentPolicy
         if (! $authUser->can('force_delete_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 
@@ -97,7 +103,8 @@ class TicketCommentPolicy
         if (! $authUser->can('replicate_ticket::comment')) {
             return false;
         }
-        if ($authUser->hasRole('super_admin')) {
+
+        if ($authUser->isSuperAdmin()) {
             return true;
         }
 

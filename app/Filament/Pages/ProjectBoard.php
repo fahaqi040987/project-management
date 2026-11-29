@@ -8,6 +8,7 @@ use App\Filament\Resources\Tickets\TicketResource;
 use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\ProjectAccessService;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -60,18 +61,7 @@ class ProjectBoard extends Page
 
     public function mount($project_id = null): void
     {
-        if (auth()->user()->hasRole(['super_admin'])) {
-            $this->projects = Project::orderByRaw('pinned_date IS NULL')
-                ->orderBy('pinned_date', 'desc')
-                ->orderBy('name')
-                ->get();
-        } else {
-            $this->projects = auth()->user()->projects()
-                ->orderByRaw('pinned_date IS NULL')
-                ->orderBy('pinned_date', 'desc')
-                ->orderBy('name')
-                ->get();
-        }
+        $this->projects = app(ProjectAccessService::class)->accessibleForUser(auth()->user());
 
         if ($project_id) {
             $project = Project::find($project_id);
@@ -80,8 +70,7 @@ class ProjectBoard extends Page
                 abort(404, 'Project not found');
             }
 
-            if (! auth()->user()->hasRole(['super_admin'])
-                && ! $project->members()->where('users.id', auth()->id())->exists()) {
+            if (! app(ProjectAccessService::class)->canAccess(auth()->user(), $project)) {
                 abort(403, 'You do not have access to this project.');
             }
 
@@ -95,14 +84,7 @@ class ProjectBoard extends Page
 
     public function getFilteredProjectsProperty(): Collection
     {
-        if (empty($this->searchProject)) {
-            return $this->projects;
-        }
-
-        return $this->projects->filter(function ($project) {
-            return str_contains(strtolower($project->name), strtolower($this->searchProject)) ||
-                str_contains(strtolower($project->ticket_prefix ?? ''), strtolower($this->searchProject));
-        });
+        return app(ProjectAccessService::class)->filterBySearch($this->projects, $this->searchProject);
     }
 
     public function updatedSelectedProjectId($value): void
@@ -189,17 +171,9 @@ class ProjectBoard extends Page
             return;
         }
 
-        // Get only users who are assigned to tickets in this project
-        $ticketAssigneeIds = $this->selectedProject->tickets()
-            ->with('assignees')
-            ->get()
-            ->flatMap(function ($ticket) {
-                return $ticket->assignees->pluck('id');
-            })
-            ->unique()
-            ->filter();
-
-        $this->projectUsers = User::whereIn('id', $ticketAssigneeIds)
+        $this->projectUsers = User::whereHas('assignedTickets', function ($query): void {
+            $query->where('tickets.project_id', $this->selectedProject->id);
+        })
             ->orderBy('name')
             ->get();
     }
@@ -267,7 +241,7 @@ class ProjectBoard extends Page
                 return;
             }
 
-            if (! $this->canManageTicket($ticket)) {
+            if (! $this->canEditTicket($ticket)) {
                 Notification::make()
                     ->title('Permission Denied')
                     ->body('You do not have permission to move this ticket.')
@@ -355,7 +329,8 @@ class ProjectBoard extends Page
 
                     // Auto-assign current user if they're a project member
                     if ($project = $this->selectedProject) {
-                        $isCurrentUserMember = $project->members()->where('users.id', auth()->id())->exists();
+                        $isCurrentUserMember = app(ProjectAccessService::class)
+                            ->isMemberId($project, (int) auth()->id());
                         $assignees = $isCurrentUserMember ? [auth()->id()] : [];
                     }
 
@@ -388,7 +363,7 @@ class ProjectBoard extends Page
                 ->action('refreshBoard')
                 ->color('warning'),
             ExportTicketsAction::make()
-                ->visible(fn () => $this->selectedProject !== null && auth()->user()->hasRole(['super_admin'])),
+                ->visible(fn () => $this->selectedProject !== null && auth()->user()->isSuperAdmin()),
 
             Action::make('filter_users')
                 ->label('Filter by User')
@@ -431,51 +406,12 @@ class ProjectBoard extends Page
 
     private function canViewTicket(?Ticket $ticket): bool
     {
-        if (! $ticket) {
-            return false;
-        }
-
-        if (! auth()->user()->can('view_ticket')) {
-            return false;
-        }
-
-        return auth()->user()->hasRole(['super_admin'])
-            || $ticket->created_by === auth()->id()
-            || $ticket->assignees()->where('users.id', auth()->id())->exists();
+        return $ticket && auth()->user()->can('view', $ticket);
     }
 
     private function canEditTicket(?Ticket $ticket): bool
     {
-        if (! $ticket) {
-            return false;
-        }
-
-        // Check Filament Shield permission for updating tickets
-        if (! auth()->user()->can('update_ticket')) {
-            return false;
-        }
-
-        // Additional business logic: user can edit if they are:
-        // 1. Super admin (already covered by permission above)
-        // 2. The ticket creator
-        // 3. Assigned to the ticket
-        return auth()->user()->hasRole(['super_admin'])
-            || $ticket->created_by === auth()->id()
-            || $ticket->assignees()->where('users.id', auth()->id())->exists();
-    }
-
-    private function canManageTicket(?Ticket $ticket): bool
-    {
-        if (! $ticket) {
-            return false;
-        }
-        if (! auth()->user()->can('update_ticket')) {
-            return false;
-        }
-
-        return auth()->user()->hasRole(['super_admin'])
-            || $ticket->created_by === auth()->id()
-            || $ticket->assignees()->where('users.id', auth()->id())->exists();
+        return $ticket && auth()->user()->can('update', $ticket);
     }
 
     public function exportTickets(array $selectedColumns): void

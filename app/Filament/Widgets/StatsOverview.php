@@ -2,33 +2,14 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Project;
-use App\Models\Ticket;
-use App\Models\User;
-use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
-use Carbon\Carbon;
+use App\Filament\Widgets\Concerns\HasShieldedVisibility;
+use App\Services\UserStatsService;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
 
 class StatsOverview extends BaseWidget
 {
-    use HasWidgetShield;
-
-    public static function canView(): bool
-    {
-        $user = auth()->user();
-        $isSuperAdmin = $user && (
-            (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) || 
-            (isset($user->role) && $user->role === 'super_admin')
-        );
-
-        if ($isSuperAdmin) {
-            return true;
-        }
-
-        return $user?->can('widget_' . class_basename(static::class)) ?? false;
-    }
+    use HasShieldedVisibility;
 
     protected ?string $pollingInterval = '30s';
 
@@ -37,42 +18,35 @@ class StatsOverview extends BaseWidget
     protected function getStats(): array
     {
         $user = auth()->user();
-        $isSuperAdmin = $user->hasRole('super_admin');
 
-        if ($isSuperAdmin) {
+        if ($user->isSuperAdmin()) {
             return $this->getSuperAdminStats();
-        } else {
-            return $this->getUserStats();
         }
+
+        return $this->getUserStats();
     }
 
     protected function getSuperAdminStats(): array
     {
-        $totalProjects = Project::count();
-        $totalTickets = Ticket::count();
-        $usersCount = User::count();
-        $myTickets = DB::table('tickets')
-            ->join('ticket_users', 'tickets.id', '=', 'ticket_users.ticket_id')
-            ->where('ticket_users.user_id', auth()->id())
-            ->count();
+        $stats = app(UserStatsService::class)->getSuperAdminStats();
 
         return [
-            Stat::make('Total Projects', $totalProjects)
+            Stat::make('Total Projects', $stats['total_projects'])
                 ->description('Active projects in the system')
                 ->descriptionIcon('heroicon-m-rectangle-stack')
                 ->color('primary'),
 
-            Stat::make('Total Tickets', $totalTickets)
+            Stat::make('Total Tickets', $stats['total_tickets'])
                 ->description('Tickets across all projects')
                 ->descriptionIcon('heroicon-m-ticket')
                 ->color('success'),
 
-            Stat::make('My Assigned Tickets', $myTickets)
+            Stat::make('My Assigned Tickets', $stats['my_tickets'])
                 ->description('Tickets assigned to you')
                 ->descriptionIcon('heroicon-m-user-circle')
                 ->color('info'),
 
-            Stat::make('Team Members', $usersCount)
+            Stat::make('Team Members', $stats['team_members'])
                 ->description('Registered users')
                 ->descriptionIcon('heroicon-m-users')
                 ->color('gray'),
@@ -81,47 +55,13 @@ class StatsOverview extends BaseWidget
 
     protected function getUserStats(): array
     {
-        $user = auth()->user();
-        
-        $myProjects = $user->projects()->count();
-        
-        $myProjectIds = $user->projects()->pluck('projects.id')->toArray();
-
-        $projectTickets = Ticket::whereIn('project_id', $myProjectIds)->count();
-
-        $myAssignedTickets = DB::table('tickets')
-            ->join('ticket_users', 'tickets.id', '=', 'ticket_users.ticket_id')
-            ->where('ticket_users.user_id', $user->id)
-            ->count();
-
-        $myCreatedTickets = Ticket::where('created_by', $user->id)->count();
-
-        $newTicketsThisWeek = Ticket::whereIn('project_id', $myProjectIds)
-            ->where('tickets.created_at', '>=', Carbon::now()->subDays(7))
-            ->count();
-
-        $myOverdueTickets = DB::table('tickets')
-            ->join('ticket_users', 'tickets.id', '=', 'ticket_users.ticket_id')
-            ->join('ticket_statuses', 'tickets.ticket_status_id', '=', 'ticket_statuses.id')
-            ->where('ticket_users.user_id', $user->id)
-            ->where('tickets.due_date', '<', Carbon::now())
-            ->whereNotIn('ticket_statuses.name', ['Completed', 'Done', 'Closed'])
-            ->count();
-
-        $myCompletedThisWeek = DB::table('tickets')
-            ->join('ticket_users', 'tickets.id', '=', 'ticket_users.ticket_id')
-            ->join('ticket_statuses', 'tickets.ticket_status_id', '=', 'ticket_statuses.id')
-            ->where('ticket_users.user_id', $user->id)
-            ->whereIn('ticket_statuses.name', ['Completed', 'Done', 'Closed'])
-            ->where('tickets.updated_at', '>=', Carbon::now()->subDays(7))
-            ->count();
-
-        $teamMembers = User::whereHas('projects', function ($query) use ($myProjectIds) {
-            $query->whereIn('projects.id', $myProjectIds);
-        })->where('id', '!=', $user->id)->count();
+        $stats = app(UserStatsService::class)->getUserStats(auth()->user());
+        $myAssignedTickets = $stats['my_assigned_tickets'];
+        $myCompletedThisWeek = $stats['my_completed_this_week'];
+        $myOverdueTickets = $stats['my_overdue_tickets'];
 
         return [
-            Stat::make('My Projects', $myProjects)
+            Stat::make('My Projects', $stats['my_projects'])
                 ->description('Projects you are member of')
                 ->descriptionIcon('heroicon-m-rectangle-stack')
                 ->color('primary'),
@@ -131,12 +71,12 @@ class StatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-user-circle')
                 ->color($myAssignedTickets > 10 ? 'danger' : ($myAssignedTickets > 5 ? 'warning' : 'success')),
 
-            Stat::make('My Created Tickets', $myCreatedTickets)
+            Stat::make('My Created Tickets', $stats['my_created_tickets'])
                 ->description('Tickets you created')
                 ->descriptionIcon('heroicon-m-pencil-square')
                 ->color('info'),
 
-            Stat::make('Project Tickets', $projectTickets)
+            Stat::make('Project Tickets', $stats['project_tickets'])
                 ->description('Total tickets in your projects')
                 ->descriptionIcon('heroicon-m-ticket')
                 ->color('success'),
@@ -146,7 +86,7 @@ class StatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->color($myCompletedThisWeek > 0 ? 'success' : 'gray'),
 
-            Stat::make('New Tasks This Week', $newTicketsThisWeek)
+            Stat::make('New Tasks This Week', $stats['new_tickets_this_week'])
                 ->description('Created in your projects')
                 ->descriptionIcon('heroicon-m-plus-circle')
                 ->color('info'),
@@ -156,7 +96,7 @@ class StatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color($myOverdueTickets > 0 ? 'danger' : 'success'),
 
-            Stat::make('Team Members', $teamMembers)
+            Stat::make('Team Members', $stats['team_members'])
                 ->description('People in your projects')
                 ->descriptionIcon('heroicon-m-users')
                 ->color('gray'),

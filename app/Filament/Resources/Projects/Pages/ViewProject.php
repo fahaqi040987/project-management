@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Projects\Pages;
 
 use App\Filament\Pages\ProjectBoard;
 use App\Filament\Resources\Projects\ProjectResource;
+use App\Models\ExternalAccess;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;

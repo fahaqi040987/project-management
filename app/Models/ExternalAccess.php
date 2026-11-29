@@ -25,7 +25,14 @@ class ExternalAccess extends Model
     protected $casts = [
         'last_accessed_at' => 'datetime',
         'is_active' => 'boolean',
+        'password' => 'hashed',
     ];
+
+    /**
+     * Transient plaintext password, only available right after generation.
+     * Never persisted; never expose it after the initial reveal.
+     */
+    public ?string $plainPassword = null;
 
     public function project(): BelongsTo
     {
@@ -35,14 +42,18 @@ class ExternalAccess extends Model
     public static function generateForProject($projectId): self
     {
         $accessToken = Str::random(32);
-        $password = Str::random(8);
+        $plainPassword = Str::random(12);
     
-        return self::create([
+        $access = self::create([
             'project_id' => $projectId,
             'access_token' => $accessToken,
-            'password' => $password,
+            'password' => $plainPassword,
             'is_active' => true,
         ]);
+
+        $access->plainPassword = $plainPassword;
+
+        return $access;
     }
 
     public function updateLastAccessed()

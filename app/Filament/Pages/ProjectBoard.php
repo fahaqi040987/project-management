@@ -74,8 +74,19 @@ class ProjectBoard extends Page
         }
 
         if ($project_id) {
+            $project = Project::find($project_id);
+
+            if (! $project) {
+                abort(404, 'Project not found');
+            }
+
+            if (! auth()->user()->hasRole(['super_admin'])
+                && ! $project->members()->where('users.id', auth()->id())->exists()) {
+                abort(403, 'You do not have access to this project.');
+            }
+
             $this->selectedProjectId = (int) $project_id;
-            $this->selectedProject = Project::find($project_id);
+            $this->selectedProject = $project;
             $this->loadProjectUsers();
         } else {
             $this->projectUsers = collect();
@@ -242,6 +253,20 @@ class ProjectBoard extends Page
         $ticket = Ticket::find($ticketId);
 
         if ($ticket && $ticket->project_id === $this->selectedProject?->id) {
+            $statusBelongsToProject = $this->selectedProject->ticketStatuses()
+                ->where('ticket_statuses.id', $newStatusId)
+                ->exists();
+
+            if (! $statusBelongsToProject) {
+                Notification::make()
+                    ->title('Invalid Status')
+                    ->body('The selected status does not belong to this project.')
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
             if (! $this->canManageTicket($ticket)) {
                 Notification::make()
                     ->title('Permission Denied')
@@ -415,7 +440,7 @@ class ProjectBoard extends Page
         }
 
         return auth()->user()->hasRole(['super_admin'])
-            || $ticket->user_id === auth()->id()
+            || $ticket->created_by === auth()->id()
             || $ticket->assignees()->where('users.id', auth()->id())->exists();
     }
 
@@ -435,7 +460,7 @@ class ProjectBoard extends Page
         // 2. The ticket creator
         // 3. Assigned to the ticket
         return auth()->user()->hasRole(['super_admin'])
-            || $ticket->user_id === auth()->id()
+            || $ticket->created_by === auth()->id()
             || $ticket->assignees()->where('users.id', auth()->id())->exists();
     }
 
@@ -449,7 +474,7 @@ class ProjectBoard extends Page
         }
 
         return auth()->user()->hasRole(['super_admin'])
-            || $ticket->user_id === auth()->id()
+            || $ticket->created_by === auth()->id()
             || $ticket->assignees()->where('users.id', auth()->id())->exists();
     }
 

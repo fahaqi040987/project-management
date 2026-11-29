@@ -19,7 +19,15 @@ class TicketPolicy
 
     public function view(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('view_ticket');
+        if (! $authUser->can('view_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id
+            || $ticket->assignees()->where('users.id', $authUser->id)->exists()
+            || $ticket->project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function create(AuthUser $authUser): bool
@@ -29,22 +37,47 @@ class TicketPolicy
 
     public function update(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('update_ticket');
+        if (! $authUser->can('update_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id
+            || $ticket->assignees()->where('users.id', $authUser->id)->exists();
     }
 
     public function delete(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('delete_ticket');
+        if (! $authUser->can('delete_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id;
     }
 
     public function restore(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('restore_ticket');
+        if (! $authUser->can('restore_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id;
     }
 
     public function forceDelete(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('force_delete_ticket');
+        if (! $authUser->can('force_delete_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id;
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -59,7 +92,15 @@ class TicketPolicy
 
     public function replicate(AuthUser $authUser, Ticket $ticket): bool
     {
-        return $authUser->can('replicate_ticket');
+        if (! $authUser->can('replicate_ticket')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticket->created_by === $authUser->id
+            || $ticket->assignees()->where('users.id', $authUser->id)->exists()
+            || $ticket->project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function reorder(AuthUser $authUser): bool

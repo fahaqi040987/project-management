@@ -19,7 +19,13 @@ class TicketCommentPolicy
 
     public function view(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('view_ticket::comment');
+        if (! $authUser->can('view_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->ticket->project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function create(AuthUser $authUser): bool
@@ -29,22 +35,46 @@ class TicketCommentPolicy
 
     public function update(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('update_ticket::comment');
+        if (! $authUser->can('update_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->user_id === $authUser->id;
     }
 
     public function delete(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('delete_ticket::comment');
+        if (! $authUser->can('delete_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->user_id === $authUser->id;
     }
 
     public function restore(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('restore_ticket::comment');
+        if (! $authUser->can('restore_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->user_id === $authUser->id;
     }
 
     public function forceDelete(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('force_delete_ticket::comment');
+        if (! $authUser->can('force_delete_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->user_id === $authUser->id;
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -59,7 +89,13 @@ class TicketCommentPolicy
 
     public function replicate(AuthUser $authUser, TicketComment $ticketComment): bool
     {
-        return $authUser->can('replicate_ticket::comment');
+        if (! $authUser->can('replicate_ticket::comment')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $ticketComment->user_id === $authUser->id;
     }
 
     public function reorder(AuthUser $authUser): bool

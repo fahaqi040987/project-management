@@ -18,6 +18,8 @@ class ViewProject extends ViewRecord
 {
     protected static string $resource = ProjectResource::class;
 
+    public ?ExternalAccess $regeneratedAccess = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -36,17 +38,19 @@ class ViewProject extends ViewRecord
                 ->modalDescription('Share these credentials with external users to access the project dashboard.')
                 ->modalContent(function () {
                     $record = $this->record;
-                    $externalAccess = $record->externalAccess;
-                
+
+                    $externalAccess = $this->regeneratedAccess ?? $record->externalAccess;
+
                     if (!$externalAccess) {
                         $externalAccess = $record->generateExternalAccess();
+                        $this->regeneratedAccess = $externalAccess;
                     }
-                
+
                     $dashboardUrl = url('/external/' . $externalAccess->access_token);
-                
+
                     return view('filament.components.external-access-modal', [
                         'dashboardUrl' => $dashboardUrl,
-                        'password' => $externalAccess->password,
+                        'password' => $externalAccess->plainPassword,
                         'lastAccessed' => $externalAccess->last_accessed_at ? $externalAccess->last_accessed_at->format('d/m/Y H:i') : null,
                         'isActive' => $externalAccess->is_active,
                     ]);
@@ -54,6 +58,15 @@ class ViewProject extends ViewRecord
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close'),
         ];
+    }
+
+    public function regenerateExternalAccess(): void
+    {
+        if (! auth()->user()->hasRole('super_admin')) {
+            return;
+        }
+
+        $this->regeneratedAccess = $this->record->generateExternalAccess();
     }
 
     public function infolist(Schema $schema): Schema

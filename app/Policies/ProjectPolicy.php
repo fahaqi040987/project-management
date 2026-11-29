@@ -19,7 +19,13 @@ class ProjectPolicy
 
     public function view(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('view_project');
+        if (! $authUser->can('view_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function create(AuthUser $authUser): bool
@@ -29,22 +35,46 @@ class ProjectPolicy
 
     public function update(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('update_project');
+        if (! $authUser->can('update_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function delete(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('delete_project');
+        if (! $authUser->can('delete_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function restore(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('restore_project');
+        if (! $authUser->can('restore_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function forceDelete(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('force_delete_project');
+        if (! $authUser->can('force_delete_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -59,7 +89,13 @@ class ProjectPolicy
 
     public function replicate(AuthUser $authUser, Project $project): bool
     {
-        return $authUser->can('replicate_project');
+        if (! $authUser->can('replicate_project')) {
+            return false;
+        }
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+        return $project->members()->where('users.id', $authUser->id)->exists();
     }
 
     public function reorder(AuthUser $authUser): bool

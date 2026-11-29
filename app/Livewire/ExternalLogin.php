@@ -3,15 +3,17 @@
 namespace App\Livewire;
 
 use App\Models\ExternalAccess;
-use Livewire\Component;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
+use Livewire\Component;
 
 class ExternalLogin extends Component
 {
     public $token;
+
     public $password;
+
     public $error;
 
     private const MAX_LOGIN_ATTEMPTS = 5;
@@ -20,7 +22,7 @@ class ExternalLogin extends Component
     {
         $this->token = $token;
 
-        if (Session::get('external_authenticated_' . $token)) {
+        if (Session::get('external_authenticated_'.$token)) {
             return redirect()->route('external.dashboard', $token);
         }
 
@@ -28,7 +30,7 @@ class ExternalLogin extends Component
             ->where('is_active', true)
             ->first();
 
-        if (!$externalAccess) {
+        if (! $externalAccess) {
             abort(404, 'External access not found');
         }
     }
@@ -42,7 +44,7 @@ class ExternalLogin extends Component
     {
         $this->error = null;
 
-        $rateLimitKey = 'external-login:' . sha1($this->token . '|' . request()->ip());
+        $rateLimitKey = 'external-login:'.sha1($this->token.'|'.request()->ip());
 
         if (RateLimiter::tooManyAttempts($rateLimitKey, self::MAX_LOGIN_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($rateLimitKey);
@@ -55,7 +57,7 @@ class ExternalLogin extends Component
             ->where('is_active', true)
             ->first();
 
-        if (!$externalAccess || !Hash::check($this->password, $externalAccess->password)) {
+        if (! $externalAccess || ! Hash::check($this->password, $externalAccess->password)) {
             RateLimiter::hit($rateLimitKey);
 
             $this->error = 'Invalid password';
@@ -66,9 +68,9 @@ class ExternalLogin extends Component
         RateLimiter::clear($rateLimitKey);
         $externalAccess->updateLastAccessed();
 
-        request()->session()->regenerate();
+        Session::regenerate();
 
-        Session::put('external_authenticated_' . $this->token, true);
+        Session::put('external_authenticated_'.$this->token, true);
 
         return redirect()->route('external.dashboard', $this->token);
     }

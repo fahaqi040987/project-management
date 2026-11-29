@@ -230,11 +230,12 @@ it('returns 403 when a non-member opens the board of another project', function 
     $project = makeProject();
 
     $this->actingAs($user)
-        ->get(route('filament.admin.pages.project-board', ['project_id' => $project->id]))
+        ->get('/admin/project-board/' . $project->id)
         ->assertForbidden();
 });
 
 it('allows a member to open the board of their project', function () {
+    $this->withoutVite();
     $user = User::factory()->create();
     grantPermissions($user, ['view_ticket', 'view_project']);
 
@@ -242,6 +243,6 @@ it('allows a member to open the board of their project', function () {
     attachMember($project, $user);
 
     $this->actingAs($user)
-        ->get(route('filament.admin.pages.project-board', ['project_id' => $project->id]))
+        ->get('/admin/project-board/' . $project->id)
         ->assertOk();
 });

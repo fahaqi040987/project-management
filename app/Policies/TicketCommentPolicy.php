@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\TicketComment;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class TicketCommentPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('view_any_ticket::comment');
@@ -25,6 +25,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->ticket->project->members()->where('users.id', $authUser->id)->exists();
     }
 
@@ -41,6 +42,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->user_id === $authUser->id;
     }
 
@@ -52,6 +54,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->user_id === $authUser->id;
     }
 
@@ -63,6 +66,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->user_id === $authUser->id;
     }
 
@@ -74,6 +78,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->user_id === $authUser->id;
     }
 
@@ -95,6 +100,7 @@ class TicketCommentPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticketComment->user_id === $authUser->id;
     }
 
@@ -102,5 +108,4 @@ class TicketCommentPolicy
     {
         return $authUser->can('reorder_ticket::comment');
     }
-
 }

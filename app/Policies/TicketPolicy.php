@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Ticket;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class TicketPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('view_any_ticket');
@@ -25,6 +25,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id
             || $ticket->assignees()->where('users.id', $authUser->id)->exists()
             || $ticket->project->members()->where('users.id', $authUser->id)->exists();
@@ -43,6 +44,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id
             || $ticket->assignees()->where('users.id', $authUser->id)->exists();
     }
@@ -55,6 +57,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id;
     }
 
@@ -66,6 +69,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id;
     }
 
@@ -77,6 +81,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id;
     }
 
@@ -98,6 +103,7 @@ class TicketPolicy
         if ($authUser->hasRole('super_admin')) {
             return true;
         }
+
         return $ticket->created_by === $authUser->id
             || $ticket->assignees()->where('users.id', $authUser->id)->exists()
             || $ticket->project->members()->where('users.id', $authUser->id)->exists();
@@ -107,5 +113,4 @@ class TicketPolicy
     {
         return $authUser->can('reorder_ticket');
     }
-
 }

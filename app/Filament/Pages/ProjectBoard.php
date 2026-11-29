@@ -229,7 +229,7 @@ class ProjectBoard extends Page
                 return $tickets->values();
             case 'date_created_oldest':
                 return $tickets->sortBy(function ($ticket) {
-                    return $ticket->created_at->timestamp . '_' . str_pad($ticket->id, 10, '0', STR_PAD_LEFT);
+                    return $ticket->created_at->timestamp.'_'.str_pad($ticket->id, 10, '0', STR_PAD_LEFT);
                 })->values();
             case 'card_name_alphabetical':
                 return $tickets->sortBy('name')->values();

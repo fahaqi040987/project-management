@@ -2,16 +2,15 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
-use Filament\Actions\EditAction;
-use Filament\Actions\Action;
 use App\Filament\Pages\ProjectBoard;
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Grid;
 use App\Filament\Resources\Projects\ProjectResource;
-use Filament\Actions;
-use Filament\Resources\Pages\ViewRecord;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 
 class ViewProject extends ViewRecord
@@ -41,12 +40,12 @@ class ViewProject extends ViewRecord
 
                     $externalAccess = $this->regeneratedAccess ?? $record->externalAccess;
 
-                    if (!$externalAccess) {
+                    if (! $externalAccess) {
                         $externalAccess = $record->generateExternalAccess();
                         $this->regeneratedAccess = $externalAccess;
                     }
 
-                    $dashboardUrl = url('/external/' . $externalAccess->access_token);
+                    $dashboardUrl = url('/external/'.$externalAccess->access_token);
 
                     return view('filament.components.external-access-modal', [
                         'dashboardUrl' => $dashboardUrl,
@@ -106,27 +105,27 @@ class ViewProject extends ViewRecord
                                 TextEntry::make('remaining_days')
                                     ->label('Remaining Days')
                                     ->getStateUsing(function ($record): ?string {
-                                        if (!$record->end_date) {
+                                        if (! $record->end_date) {
                                             return 'Not set';
                                         }
-                                        return $record->remaining_days . ' days';
+
+                                        return $record->remaining_days.' days';
                                     })
                                     ->badge()
-                                    ->color(fn ($record): string => 
-                                        !$record->end_date ? 'gray' :
-                                        ($record->remaining_days <= 0 ? 'danger' : 
+                                    ->color(fn ($record): string => ! $record->end_date ? 'gray' :
+                                        ($record->remaining_days <= 0 ? 'danger' :
                                         ($record->remaining_days <= 7 ? 'warning' : 'success'))
                                     ),
                                 TextEntry::make('pinned_date')
                                     ->label('Pinned Status')
                                     ->getStateUsing(function ($record): string {
-                                        return $record->pinned_date ? 'Pinned on ' . $record->pinned_date->format('d/m/Y H:i') : 'Not pinned';
+                                        return $record->pinned_date ? 'Pinned on '.$record->pinned_date->format('d/m/Y H:i') : 'Not pinned';
                                     })
                                     ->badge()
                                     ->color(fn ($record): string => $record->pinned_date ? 'success' : 'gray'),
                             ]),
                     ]),
-                
+
                 Section::make('Project Statistics')
                     ->schema([
                         Grid::make(4)
@@ -153,7 +152,7 @@ class ViewProject extends ViewRecord
                                     ->color('success'),
                             ]),
                     ]),
-                    
+
                 Section::make('Timestamps')
                     ->schema([
                         Grid::make(2)

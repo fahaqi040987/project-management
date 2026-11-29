@@ -38,12 +38,12 @@ class ExternalAccess extends Model
     {
         return $this->belongsTo(Project::class);
     }
-    
+
     public static function generateForProject($projectId): self
     {
         $accessToken = Str::random(32);
         $plainPassword = Str::random(12);
-    
+
         $access = self::create([
             'project_id' => $projectId,
             'access_token' => $accessToken,

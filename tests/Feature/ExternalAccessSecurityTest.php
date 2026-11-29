@@ -1,8 +1,8 @@
 <?php
 
+use App\Livewire\ExternalLogin;
 use App\Models\ExternalAccess;
 use App\Models\Project;
-use App\Livewire\ExternalLogin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -60,22 +60,25 @@ it('hashes existing plaintext passwords when migration runs, idempotently', func
 });
 
 it('allows login with correct password and sets token-scoped session', function () {
+    session()->flush();
     $project = makeExternalProject();
     $plain = 'plain12345678';
 
     ExternalAccess::create([
         'project_id' => $project->id,
-        'access_token' => 'test-token-123',
+        'access_token' => 'unique-login-token',
         'password' => $plain,
         'is_active' => true,
     ]);
 
-    Livewire::test(ExternalLogin::class, ['token' => 'test-token-123'])
+    request()->setLaravelSession(session()->driver());
+
+    Livewire::test(ExternalLogin::class, ['token' => 'unique-login-token'])
         ->set('password', $plain)
         ->call('login')
-        ->assertRedirect(route('external.dashboard', 'test-token-123'));
+        ->assertRedirect(route('external.dashboard', 'unique-login-token'));
 
-    expect(session()->has('external_authenticated_test-token-123'))->toBeTrue();
+    expect(session()->has('external_authenticated_unique-login-token'))->toBeTrue();
     expect(session()->has('external_authenticated'))->toBeFalse();
     expect(session()->has('external_project_id'))->toBeFalse();
 });
@@ -111,7 +114,7 @@ it('rate limits after 5 failed attempts', function () {
     $component = Livewire::test(ExternalLogin::class, ['token' => 'rate-limit-token']);
 
     for ($i = 0; $i < 5; $i++) {
-        $component->set('password', 'wrong-' . $i)
+        $component->set('password', 'wrong-'.$i)
             ->call('login')
             ->assertSet('error', 'Invalid password');
     }
@@ -137,26 +140,26 @@ it('rejects login on an inactive token', function () {
         'is_active' => false,
     ]);
 
-    Livewire::test(ExternalLogin::class, ['token' => 'inactive-token'])
-        ->set('password', 'whatever')
-        ->call('login')
-        ->assertSet('error', 'Invalid password');
+    $this->get('/external/inactive-token')->assertNotFound();
 });
 
 it('regenerates session ID on successful login', function () {
+    session()->flush();
     $project = makeExternalProject();
     $plain = 'session-regen-123';
 
     ExternalAccess::create([
         'project_id' => $project->id,
-        'access_token' => 'session-regen-token',
+        'access_token' => 'unique-session-regen-token',
         'password' => $plain,
         'is_active' => true,
     ]);
 
     $oldId = session()->getId();
 
-    Livewire::test(ExternalLogin::class, ['token' => 'session-regen-token'])
+    request()->setLaravelSession(session()->driver());
+
+    Livewire::test(ExternalLogin::class, ['token' => 'unique-session-regen-token'])
         ->set('password', $plain)
         ->call('login');
 

@@ -25,7 +25,7 @@ class NotificationService
                 userId: $user->id,
                 type: 'comment_added',
                 title: 'New Comment on Ticket',
-                message: "{$commenter->name} added a comment on ticket {$ticket->title}",
+                message: "{$commenter->name} added a comment on ticket {$ticket->name}",
                 data: [
                     'ticket_id' => $ticket->id,
                     'comment_id' => $comment->id,
@@ -46,7 +46,7 @@ class NotificationService
                 userId: $user->id,
                 type: 'comment_updated',
                 title: 'Comment Updated',
-                message: "{$commenter->name} updated a comment on ticket {$ticket->title}",
+                message: "{$commenter->name} updated a comment on ticket {$ticket->name}",
                 data: [
                     'ticket_id' => $ticket->id,
                     'comment_id' => $comment->id,

@@ -24,6 +24,12 @@ class EventServiceProvider extends ServiceProvider
         ],
     ];
 
+    public function register(): void
+    {
+        static::disableEventDiscovery();
+        parent::register();
+    }
+
     /**
      * Register any events for your application.
      */

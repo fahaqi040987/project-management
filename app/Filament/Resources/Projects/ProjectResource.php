@@ -191,6 +191,7 @@ class ProjectResource extends Resource
             TicketStatusesRelationManager::class,
             MembersRelationManager::class,
             EpicsRelationManager::class,
+            TicketCategoriesRelationManager::class,
             TicketsRelationManager::class,
             NotesRelationManager::class,
         ];

@@ -29,3 +29,4 @@ frankenphp-worker.php
 .claude/
 .opencode/
 backups/*.tar.gz
+.qoder/

@@ -2,21 +2,23 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
-use Filament\Actions\EditAction;
-use Filament\Actions\Action;
 use App\Filament\Pages\ProjectBoard;
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Grid;
 use App\Filament\Resources\Projects\ProjectResource;
-use Filament\Actions;
-use Filament\Resources\Pages\ViewRecord;
+use App\Models\ExternalAccess;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 
 class ViewProject extends ViewRecord
 {
     protected static string $resource = ProjectResource::class;
+
+    public ?ExternalAccess $regeneratedAccess = null;
 
     protected function getHeaderActions(): array
     {
@@ -31,22 +33,24 @@ class ViewProject extends ViewRecord
                 ->label('External Dashboard')
                 ->icon('heroicon-o-globe-alt')
                 ->color('success')
-                ->visible(fn () => auth()->user()->hasRole('super_admin'))
+                ->visible(fn () => auth()->user()->isSuperAdmin())
                 ->modalHeading('External Dashboard Access')
                 ->modalDescription('Share these credentials with external users to access the project dashboard.')
                 ->modalContent(function () {
                     $record = $this->record;
-                    $externalAccess = $record->externalAccess;
-                
-                    if (!$externalAccess) {
+
+                    $externalAccess = $this->regeneratedAccess ?? $record->externalAccess;
+
+                    if (! $externalAccess) {
                         $externalAccess = $record->generateExternalAccess();
+                        $this->regeneratedAccess = $externalAccess;
                     }
-                
-                    $dashboardUrl = url('/external/' . $externalAccess->access_token);
-                
+
+                    $dashboardUrl = url('/external/'.$externalAccess->access_token);
+
                     return view('filament.components.external-access-modal', [
                         'dashboardUrl' => $dashboardUrl,
-                        'password' => $externalAccess->password,
+                        'password' => $externalAccess->plainPassword,
                         'lastAccessed' => $externalAccess->last_accessed_at ? $externalAccess->last_accessed_at->format('d/m/Y H:i') : null,
                         'isActive' => $externalAccess->is_active,
                     ]);
@@ -54,6 +58,15 @@ class ViewProject extends ViewRecord
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close'),
         ];
+    }
+
+    public function regenerateExternalAccess(): void
+    {
+        if (! auth()->user()->isSuperAdmin()) {
+            return;
+        }
+
+        $this->regeneratedAccess = $this->record->generateExternalAccess();
     }
 
     public function infolist(Schema $schema): Schema
@@ -93,27 +106,27 @@ class ViewProject extends ViewRecord
                                 TextEntry::make('remaining_days')
                                     ->label('Remaining Days')
                                     ->getStateUsing(function ($record): ?string {
-                                        if (!$record->end_date) {
+                                        if (! $record->end_date) {
                                             return 'Not set';
                                         }
-                                        return $record->remaining_days . ' days';
+
+                                        return $record->remaining_days.' days';
                                     })
                                     ->badge()
-                                    ->color(fn ($record): string => 
-                                        !$record->end_date ? 'gray' :
-                                        ($record->remaining_days <= 0 ? 'danger' : 
+                                    ->color(fn ($record): string => ! $record->end_date ? 'gray' :
+                                        ($record->remaining_days <= 0 ? 'danger' :
                                         ($record->remaining_days <= 7 ? 'warning' : 'success'))
                                     ),
                                 TextEntry::make('pinned_date')
                                     ->label('Pinned Status')
                                     ->getStateUsing(function ($record): string {
-                                        return $record->pinned_date ? 'Pinned on ' . $record->pinned_date->format('d/m/Y H:i') : 'Not pinned';
+                                        return $record->pinned_date ? 'Pinned on '.$record->pinned_date->format('d/m/Y H:i') : 'Not pinned';
                                     })
                                     ->badge()
                                     ->color(fn ($record): string => $record->pinned_date ? 'success' : 'gray'),
                             ]),
                     ]),
-                
+
                 Section::make('Project Statistics')
                     ->schema([
                         Grid::make(4)
@@ -140,7 +153,7 @@ class ViewProject extends ViewRecord
                                     ->color('success'),
                             ]),
                     ]),
-                    
+
                 Section::make('Timestamps')
                     ->schema([
                         Grid::make(2)

@@ -22,14 +22,15 @@ services:
 
 
 
-  # Nginx Service — port TIDAK diekspos ke host, hanya diakses oleh cloudflared
+  # Nginx Service — port untuk akses lokal (produksi tetap lewat cloudflared)
   nginx:
     image: nginx:alpine
     container_name: laravel_nginx
     restart: unless-stopped
-    # Port 8000:80 diekspos untuk testing local
+    # Akses lokal: http://localhost:8000 (bind localhost saja)
     ports:
-      - "8000:80"
+      - "127.0.0.1:8000:80"
+
     volumes:
       - ./:/var/www
       - ./nginx/conf.d/:/etc/nginx/conf.d/

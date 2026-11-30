@@ -15,6 +15,12 @@ pest()->extend(Tests\TestCase::class)
  // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
 
+beforeEach(function () {
+    if ($this instanceof \Illuminate\Foundation\Testing\TestCase) {
+        $this->withoutVite();
+    }
+})->in('Feature');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations

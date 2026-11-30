@@ -27,4 +27,6 @@ frankenphp
 frankenphp-worker.php
 .agent/
 .claude/
+.opencode/
 backups/*.tar.gz
+.qoder/

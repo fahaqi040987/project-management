@@ -103,4 +103,9 @@ class User extends Authenticatable implements FilamentUser
     {
         return true;
     }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('super_admin');
+    }
 }

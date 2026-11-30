@@ -2,36 +2,21 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\Ticket;
-use Filament\Widgets\ChartWidget;
-use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\DB;
 
 class MonthlyTicketTrendChart extends ChartWidget
 {
-    use HasWidgetShield;
-
-    public static function canView(): bool
-    {
-        $user = auth()->user();
-        $isSuperAdmin = $user && (
-            (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) || 
-            (isset($user->role) && $user->role === 'super_admin')
-        );
-
-        if ($isSuperAdmin) {
-            return true;
-        }
-
-        return $user?->can('widget_' . class_basename(static::class)) ?? false;
-    }
+    use HasShieldedVisibility;
 
     protected ?string $heading = 'Monthly Ticket Creation Trend';
 
     protected static ?int $sort = 4;
 
-    protected int | string | array $columnSpan = [
+    protected int|string|array $columnSpan = [
         'md' => 2,
         'xl' => 2,
     ];
@@ -43,12 +28,12 @@ class MonthlyTicketTrendChart extends ChartWidget
     protected function getData(): array
     {
         $user = auth()->user();
-        $isSuperAdmin = $user->hasRole('super_admin');
+        $isSuperAdmin = $user->isSuperAdmin();
 
         // Get the earliest ticket date
         $earliestTicketQuery = Ticket::query();
 
-        if (!$isSuperAdmin) {
+        if (! $isSuperAdmin) {
             $earliestTicketQuery->whereHas('project.members', function ($query) use ($user) {
                 $query->where('users.id', $user->id);
             });
@@ -56,7 +41,7 @@ class MonthlyTicketTrendChart extends ChartWidget
 
         $earliestTicket = $earliestTicketQuery->orderBy('created_at', 'asc')->first();
 
-        if (!$earliestTicket) {
+        if (! $earliestTicket) {
             return [
                 'datasets' => [],
                 'labels' => [],
@@ -98,19 +83,20 @@ class MonthlyTicketTrendChart extends ChartWidget
             ->groupByRaw("$yearKey, $monthKey")
             ->orderByRaw("$yearKey, $monthKey");
 
-        if (!$isSuperAdmin) {
+        if (! $isSuperAdmin) {
             $ticketsQuery->whereHas('project.members', function ($query) use ($user) {
                 $query->where('users.id', $user->id);
             });
         }
 
         $ticketData = $ticketsQuery->get()->keyBy(function ($item) {
-            return $item->year . '-' . str_pad($item->month, 2, '0', STR_PAD_LEFT);
+            return $item->year.'-'.str_pad($item->month, 2, '0', STR_PAD_LEFT);
         });
 
         // Fill data for each month
         $data = $months->map(function ($month) use ($ticketData) {
             $key = $month->format('Y-m');
+
             return $ticketData->get($key)->total ?? 0;
         })->toArray();
 

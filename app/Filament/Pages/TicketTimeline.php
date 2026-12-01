@@ -13,6 +13,7 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Log;
 
 class TicketTimeline extends Page implements HasForms
@@ -52,6 +53,9 @@ class TicketTimeline extends Page implements HasForms
 
     public function mount($project_id = null): void
     {
+        // Pastikan properti selalu terinisialisasi, meski mount gagal di tengah jalan.
+        $this->projects = collect();
+
         try {
             $this->projects = app(ProjectAccessService::class)
                 ->accessibleForUser(Auth::user());
@@ -72,7 +76,8 @@ class TicketTimeline extends Page implements HasForms
 
     public function getFilteredProjectsProperty(): Collection
     {
-        return app(ProjectAccessService::class)->filterBySearch($this->projects, $this->searchProject);
+        return app(ProjectAccessService::class)
+            ->filterBySearch($this->projects ?? collect(), $this->searchProject);
     }
 
     public function updatedProjectId($value): void
@@ -127,15 +132,25 @@ class TicketTimeline extends Page implements HasForms
 
     public function getGanttDataProperty(): array
     {
+        $empty = ['data' => [], 'links' => []];
+
         if (! $this->selectedProject) {
-            return ['data' => [], 'links' => []];
+            return $empty;
         }
 
         try {
             $tickets = $this->tickets;
+
             if ($tickets->isEmpty()) {
-                return ['data' => [], 'links' => []];
+                return $empty;
             }
+
+            // Ambil status sekali saja. Sebelumnya dilakukan query per ticket (N+1).
+            $statuses = $this->selectedProject->ticketStatuses()
+                ->orderBy('sort_order')
+                ->get(['id', 'name', 'color', 'sort_order']);
+
+            $progressByStatus = $this->statusProgressMap($statuses);
 
             $ganttTasks = [];
             $now = Carbon::now();
@@ -147,28 +162,35 @@ class TicketTimeline extends Page implements HasForms
 
                 try {
                     // Use start_date if available, otherwise fall back to 7 days before due_date
-                    $startDate = $ticket->start_date ? Carbon::parse($ticket->start_date) : Carbon::parse($ticket->due_date)->subDays(7);
-                    $endDate = Carbon::parse($ticket->due_date);
+                    $startDate = $ticket->start_date
+                        ? Carbon::parse($ticket->start_date)->startOfDay()
+                        : Carbon::parse($ticket->due_date)->startOfDay()->subDays(7);
+
+                    $endDate = Carbon::parse($ticket->due_date)->startOfDay();
 
                     if ($endDate->lte($startDate)) {
-                        $endDate = $startDate->copy()->addDays(1);
+                        $endDate = $startDate->copy()->addDay();
                     }
 
-                    $progress = $this->getSimpleProgress($ticket->status->name ?? '') / 100;
-                    $isOverdue = $endDate->lt($now) && $progress < 1;
+                    $statusName = $ticket->status->name ?? 'Unknown';
+                    $progressPercent = $progressByStatus[$statusName] ?? 0;
+                    $progress = $progressPercent / 100;
+
+                    // due_date bertipe date (00:00), jadi bandingkan dengan akhir hari.
+                    $isOverdue = $endDate->copy()->endOfDay()->lt($now) && $progressPercent < 100;
 
                     $taskData = [
                         'id' => (string) $ticket->id,
                         'text' => $this->truncateName($ticket->name ?? 'Untitled Ticket'),
                         'start_date' => $startDate->format('d-m-Y H:i'),
                         'end_date' => $endDate->format('d-m-Y H:i'),
-                        'duration' => max(1, $startDate->diffInDays($endDate)),
+                        'duration' => max(1, (int) $startDate->diffInDays($endDate)),
                         'progress' => max(0, min(1, $progress)),
                         'type' => 'task',
                         'readonly' => true,
                         'color' => $isOverdue ? '#ef4444' : ($ticket->status->color ?? '#3b82f6'),
                         'textColor' => '#ffffff',
-                        'status' => $ticket->status->name ?? 'Unknown',
+                        'status' => $statusName,
                         'is_overdue' => $isOverdue,
                     ];
 
@@ -189,52 +211,35 @@ class TicketTimeline extends Page implements HasForms
         } catch (Exception $e) {
             Log::error('Error generating gantt data: '.$e->getMessage());
 
-            return ['data' => [], 'links' => []];
+            return $empty;
         }
     }
 
-    private function truncateName($name, $length = 50): string
+    /**
+     * Petakan nama status ke persentase progres berdasarkan urutan sort_order.
+     *
+     * @param  Collection<int, \App\Models\TicketStatus>  $statuses
+     * @return array<string, int>
+     */
+    private function statusProgressMap(Collection $statuses): array
     {
-        return strlen($name) > $length ? substr($name, 0, $length).'...' : $name;
+        $total = $statuses->count();
+
+        if ($total === 0) {
+            return [];
+        }
+
+        $map = [];
+
+        foreach ($statuses->values() as $index => $status) {
+            $map[$status->name] = (int) round((($index + 1) / $total) * 100);
+        }
+
+        return $map;
     }
 
-    private function getSimpleProgress($statusName): int
+    private function truncateName(?string $name, int $length = 50): string
     {
-        if (! $this->selectedProject || empty($statusName)) {
-            return 0;
-        }
-
-        try {
-            $statuses = $this->selectedProject->ticketStatuses()
-                ->orderBy('sort_order')
-                ->get();
-
-            if ($statuses->isEmpty()) {
-                return 0;
-            }
-
-            $currentStatus = $statuses->firstWhere('name', $statusName);
-
-            if (! $currentStatus) {
-                return 0;
-            }
-
-            $totalStatuses = $statuses->count();
-            $currentPosition = $statuses->search(function ($status) use ($currentStatus) {
-                return $status->id === $currentStatus->id;
-            });
-
-            if ($currentPosition === false) {
-                return 0;
-            }
-
-            $progress = (($currentPosition + 1) / $totalStatuses) * 100;
-
-            return (int) round(max(0, min(100, $progress)));
-        } catch (Exception $e) {
-            Log::error('Error calculating progress: '.$e->getMessage());
-
-            return 0;
-        }
+        return Str::limit($name ?? 'Untitled Ticket', $length, '...');
     }
 }

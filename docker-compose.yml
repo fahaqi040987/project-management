@@ -40,9 +40,9 @@ services:
     networks:
       - laravel-network
 
-  # MariaDB Service
+  # MySQL Service
   db:
-    image: mariadb:11
+    image: mysql:8.0
     container_name: laravel_db
     restart: unless-stopped
     environment:
@@ -59,7 +59,7 @@ services:
       - laravel-data:/var/lib/mysql
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
     healthcheck:
-      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -65,7 +65,7 @@
     </div>
 
     @push('styles')
-        <link rel="stylesheet" href="https://cdn.dhtmlx.com/gantt/7.1.13/dhtmlxgantt.css" type="text/css">
+        <link rel="stylesheet" href="https://cdn.dhtmlx.com/gantt/7.1/dhtmlxgantt.css" type="text/css">
         <style>
             .gantt_task_line.overdue {
                 background-color: #ef4444 !important;
@@ -194,7 +194,7 @@
     @endpush
 
     @push('scripts')
-        <script src="https://cdn.dhtmlx.com/gantt/7.1.13/dhtmlxgantt.js"></script>
+        <script src="https://cdn.dhtmlx.com/gantt/7.1/dhtmlxgantt.js"></script>
         <script>
             let ganttPageInitialized = false;
             let ganttData = @json($ganttData ?? ['data' => [], 'links' => []]);

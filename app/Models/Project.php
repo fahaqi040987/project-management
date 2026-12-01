@@ -102,6 +102,61 @@ class Project extends Model
         return app(\App\Services\ProjectProgressService::class)->percentage($this);
     }
 
+    /**
+     * Warna teks yang kontras untuk badge berlatar $this->color.
+     */
+    public function getBadgeTextColorAttribute(): string
+    {
+        return static::contrastTextColor($this->color);
+    }
+
+    /**
+     * Hitung warna teks (gelap/terang) dari sebuah warna hex.
+     */
+    public static function contrastTextColor(?string $color, string $dark = '#1F2937', string $light = '#FFFFFF'): string
+    {
+        $hex = static::normalizeHexColor($color);
+
+        if ($hex === null) {
+            return $light;
+        }
+
+        [$r, $g, $b] = array_map(
+            static fn (string $chunk): int => (int) hexdec($chunk),
+            str_split(ltrim($hex, '#'), 2),
+        );
+
+        $brightness = (($r * 299) + ($g * 587) + ($b * 114)) / 1000;
+
+        return $brightness > 155 ? $dark : $light;
+    }
+
+    /**
+     * Normalisasi warna ke format #RRGGBB, atau null bila tidak valid.
+     */
+    public static function normalizeHexColor(?string $color): ?string
+    {
+        if (! is_string($color)) {
+            return null;
+        }
+
+        $color = trim($color);
+
+        if ($color === '') {
+            return null;
+        }
+
+        if (! str_starts_with($color, '#')) {
+            $color = '#'.$color;
+        }
+
+        if (preg_match('/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i', $color, $matches)) {
+            return '#'.$matches[1].$matches[1].$matches[2].$matches[2].$matches[3].$matches[3];
+        }
+
+        return preg_match('/^#[0-9a-f]{6}$/i', $color) ? $color : null;
+    }
+
     public function externalAccess(): HasOne
     {
         return $this->hasOne(ExternalAccess::class);

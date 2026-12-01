@@ -246,3 +246,57 @@ it('allows a member to open the board of their project', function () {
         ->get('/admin/project-board/'.$project->id)
         ->assertOk();
 });
+
+/*
+ * Policy gaps: replicate, super admin bypass, project deletion
+ */
+
+it('allows a project member to replicate a ticket', function () {
+    $user = User::factory()->create();
+    grantPermissions($user, ['replicate_ticket']);
+
+    $project = makeProject();
+    attachMember($project, $user);
+    $ticket = makeTicket($project);
+
+    expect($user->can('replicate', $ticket))->toBeTrue();
+});
+
+it('blocks an outsider from replicating a ticket', function () {
+    $user = User::factory()->create();
+    grantPermissions($user, ['replicate_ticket']);
+
+    $project = makeProject();
+    $ticket = makeTicket($project);
+
+    expect($user->can('replicate', $ticket))->toBeFalse();
+});
+
+it('lets a super admin view and delete any ticket', function () {
+    $admin = makeSuperAdmin(['view_ticket', 'delete_ticket']);
+
+    $project = makeProject();
+    $ticket = makeTicket($project);
+
+    expect($admin->can('view', $ticket))->toBeTrue()
+        ->and($admin->can('delete', $ticket))->toBeTrue();
+});
+
+it('allows a member to delete their own project', function () {
+    $user = User::factory()->create();
+    grantPermissions($user, ['delete_project']);
+
+    $project = makeProject();
+    attachMember($project, $user);
+
+    expect($user->can('delete', $project))->toBeTrue();
+});
+
+it('blocks a non-member from deleting a project', function () {
+    $user = User::factory()->create();
+    grantPermissions($user, ['delete_project']);
+
+    $project = makeProject();
+
+    expect($user->can('delete', $project))->toBeFalse();
+});

@@ -2,29 +2,29 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
 use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
 use App\Models\TicketStatus;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Section;
-use Filament\Forms\Components\Grid;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Livewire\Component;
 
 class SubmitTicket extends Component implements HasForms
 {
     use InteractsWithForms;
 
     public ?array $data = [];
+
     public bool $isSubmitted = false;
 
     public function mount(): void
@@ -56,9 +56,10 @@ class SubmitTicket extends Component implements HasForms
                                     ->label('Category')
                                     ->options(function (Get $get) {
                                         $projectId = $get('project_id');
-                                        if (!$projectId) {
+                                        if (! $projectId) {
                                             return [];
                                         }
+
                                         return TicketCategory::where('project_id', $projectId)
                                             ->pluck('name', 'id')
                                             ->toArray();
@@ -66,7 +67,7 @@ class SubmitTicket extends Component implements HasForms
                                     ->searchable()
                                     ->preload()
                                     ->nullable()
-                                    ->hidden(fn(Get $get): bool => !$get('project_id')),
+                                    ->hidden(fn (Get $get): bool => ! $get('project_id')),
                             ]),
 
                         TextInput::make('name')
@@ -81,7 +82,7 @@ class SubmitTicket extends Component implements HasForms
                             ->searchable()
                             ->preload()
                             ->default(function () {
-                                return TicketPriority::where('name', 'Medium')->value('id') ?? 
+                                return TicketPriority::where('name', 'Medium')->value('id') ??
                                        TicketPriority::first()?->id;
                             })
                             ->required(),
@@ -94,7 +95,7 @@ class SubmitTicket extends Component implements HasForms
                             ->fileAttachmentsVisibility('public')
                             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4'])
                             ->placeholder('Please provide detailed information about your request...'),
-                    ])
+                    ]),
             ])
             ->statePath('data');
     }
@@ -107,11 +108,11 @@ class SubmitTicket extends Component implements HasForms
         $status = TicketStatus::where('project_id', $data['project_id'])
             ->where(function ($query) {
                 $query->where('name', 'like', '%Backlog%')
-                      ->orWhere('name', 'like', '%To Do%');
+                    ->orWhere('name', 'like', '%To Do%');
             })
             ->first();
 
-        if (!$status) {
+        if (! $status) {
             $status = TicketStatus::where('project_id', $data['project_id'])
                 ->orderBy('sort_order', 'asc')
                 ->first();

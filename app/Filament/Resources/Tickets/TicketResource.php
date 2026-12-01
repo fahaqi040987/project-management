@@ -126,7 +126,7 @@ class TicketResource extends Resource
                     ->options(function (Get $get) {
                         $projectId = $get('project_id');
 
-                        if (!$projectId) {
+                        if (! $projectId) {
                             return [];
                         }
 
@@ -137,7 +137,7 @@ class TicketResource extends Resource
                     ->searchable()
                     ->preload()
                     ->nullable()
-                    ->hidden(fn(Get $get): bool => !$get('project_id')),
+                    ->hidden(fn (Get $get): bool => ! $get('project_id')),
 
                 TextInput::make('name')
                     ->label('Ticket Name')
@@ -337,7 +337,7 @@ class TicketResource extends Resource
                     ->options(function () {
                         $projectId = request()->input('tableFilters.project_id');
 
-                        if (!$projectId) {
+                        if (! $projectId) {
                             return [];
                         }
 

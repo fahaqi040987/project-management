@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketStatus;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -40,13 +41,23 @@ function progressProject(): Project
     ]);
 }
 
-function progressStatus(Project $project, string $name, bool $completed = false, int $sort = 1): TicketStatus
+function progressTimelineProject(string $start, string $end): Project
+{
+    return Project::create([
+        'name' => 'Timeline Project',
+        'ticket_prefix' => 'TLP',
+        'start_date' => $start,
+        'end_date' => $end,
+    ]);
+}
+
+function progressStatus(Project $project, string $name, bool $completed = false, int $sort = 1, string $color = '#6B7280'): TicketStatus
 {
     return TicketStatus::create([
         'project_id' => $project->id,
         'name' => $name,
         'sort_order' => $sort,
-        'color' => '#6B7280',
+        'color' => $color,
         'is_completed' => $completed,
     ]);
 }
@@ -167,6 +178,111 @@ describe('ProjectProgressService - epicStats & bucket', function () {
         expect($stats['total'])->toBe(0)
             ->and($stats['completed'])->toBe(0)
             ->and($stats['progress_percentage'])->toBe(0.0);
+    });
+});
+
+describe('ProjectProgressService - badgeColor', function () {
+    it('returns a Filament palette built from the per-project hex color', function () {
+        $project = progressProject();
+        $status = progressStatus($project, 'Selesai', true, 3, '#10B981');
+
+        $color = app(\App\Services\ProjectProgressService::class)->badgeColor($status);
+
+        expect($color)->toBeArray()
+            ->and(array_keys($color))->toBe([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
+    });
+
+    it('ignores the status name when a hex color is stored', function () {
+        $project = progressProject();
+        $named = progressStatus($project, 'Done', false, 1, '#EF4444');
+        $custom = progressStatus($project, 'Menunggu Verifikasi', false, 2, '#EF4444');
+
+        $service = app(\App\Services\ProjectProgressService::class);
+
+        expect($service->badgeColor($named))->toBe($service->badgeColor($custom));
+    });
+
+    it('falls back to the name map when no usable color is stored', function () {
+        $project = progressProject();
+        $done = progressStatus($project, 'Done', true, 1, '');
+        $inProgress = progressStatus($project, 'In Progress', false, 2, '');
+
+        $service = app(\App\Services\ProjectProgressService::class);
+
+        expect($service->badgeColor($done))->toBe('success')
+            ->and($service->badgeColor($inProgress))->toBe('info');
+    });
+
+    it('falls back to gray for unknown names without a color', function () {
+        $project = progressProject();
+        $status = progressStatus($project, 'Menunggu Verifikasi Pimpinan', false, 1, '');
+
+        expect(app(\App\Services\ProjectProgressService::class)->badgeColor($status))->toBe('gray');
+    });
+
+    it('returns gray when there is no status at all', function () {
+        expect(app(\App\Services\ProjectProgressService::class)->badgeColor(null))->toBe('gray');
+    });
+});
+
+describe('ProjectProgressService - timelineStatus', function () {
+    afterEach(function () {
+        Carbon::setTestNow();
+    });
+
+    it('marks a project that has not started yet', function () {
+        Carbon::setTestNow('2026-03-01');
+        $project = progressTimelineProject('2026-04-01', '2026-05-01');
+
+        $timeline = app(\App\Services\ProjectProgressService::class)->timelineStatus($project);
+
+        expect($timeline['status'])->toBe('Not Started')
+            ->and($timeline['color'])->toBe('#6b7280')
+            ->and($timeline['is_not_started'])->toBeTrue()
+            ->and($timeline['is_overdue'])->toBeFalse()
+            ->and($timeline['progress'])->toBe(0.0);
+    });
+
+    it('marks an overdue project after the end date', function () {
+        Carbon::setTestNow('2026-06-01');
+        $project = progressTimelineProject('2026-01-01', '2026-03-01');
+
+        $timeline = app(\App\Services\ProjectProgressService::class)->timelineStatus($project);
+
+        expect($timeline['status'])->toBe('Overdue')
+            ->and($timeline['color'])->toBe('#ef4444')
+            ->and($timeline['is_overdue'])->toBeTrue()
+            ->and($timeline['is_not_started'])->toBeFalse();
+    });
+
+    it('marks an approaching deadline when time is running low', function () {
+        Carbon::setTestNow('2026-12-05');
+        $project = progressTimelineProject('2026-12-01', '2026-12-10');
+
+        $timeline = app(\App\Services\ProjectProgressService::class)->timelineStatus($project);
+
+        expect($timeline['status'])->toBe('Approaching Deadline')
+            ->and($timeline['color'])->toBe('#f59e0b');
+    });
+
+    it('marks a nearly complete project near the end of its span', function () {
+        Carbon::setTestNow('2026-11-15');
+        $project = progressTimelineProject('2026-01-01', '2026-12-31');
+
+        $timeline = app(\App\Services\ProjectProgressService::class)->timelineStatus($project);
+
+        expect($timeline['status'])->toBe('Nearly Complete')
+            ->and($timeline['color'])->toBe('#10b981');
+    });
+
+    it('falls back to in progress', function () {
+        Carbon::setTestNow('2026-02-15');
+        $project = progressTimelineProject('2026-01-01', '2026-12-31');
+
+        $timeline = app(\App\Services\ProjectProgressService::class)->timelineStatus($project);
+
+        expect($timeline['status'])->toBe('In Progress')
+            ->and($timeline['color'])->toBe('#3b82f6');
     });
 });
 

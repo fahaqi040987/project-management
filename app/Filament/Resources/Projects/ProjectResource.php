@@ -13,6 +13,7 @@ use App\Filament\Resources\Projects\RelationManagers\TicketCategoriesRelationMan
 use App\Filament\Resources\Projects\RelationManagers\TicketsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TicketStatusesRelationManager;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -210,14 +211,7 @@ class ProjectResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
-
-        if (! auth()->user()?->isSuperAdmin()) {
-            $query->whereHas('members', function (Builder $query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
-
-        return $query;
+        return app(ProjectAccessService::class)
+            ->scopeAccessible(parent::getEloquentQuery(), auth()->user());
     }
 }

@@ -104,3 +104,35 @@ it('filters the project list by search term', function () {
 
     expect($component->get('filteredProjects')->pluck('id')->all())->toBe([$beta->id]);
 });
+
+it('offers only users assigned to the project tickets as board filters', function () {
+    $user = boardUser();
+    $user->update(['name' => 'Zoe Member']);
+    $this->actingAs($user);
+
+    $outsider = boardUser();
+    $outsider->update(['name' => 'Adam Outsider']);
+
+    $project = boardProject('Filter Project', 'FLT');
+    $project->members()->attach($user->id);
+
+    $status = \App\Models\TicketStatus::create([
+        'project_id' => $project->id,
+        'name' => 'To Do',
+        'sort_order' => 1,
+        'color' => '#6B7280',
+        'is_completed' => false,
+    ]);
+
+    $ticket = \App\Models\Ticket::create([
+        'project_id' => $project->id,
+        'ticket_status_id' => $status->id,
+        'name' => 'Assigned Ticket',
+    ]);
+    $ticket->assignees()->attach([$outsider->id, $user->id]);
+
+    $component = Livewire::test(ProjectBoard::class, ['project_id' => $project->id]);
+
+    expect($component->get('projectUsers')->pluck('name')->all())
+        ->toBe(['Adam Outsider', 'Zoe Member']);
+});

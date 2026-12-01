@@ -30,8 +30,12 @@ class ProjectAccessService
         return $this->isMember($project, $user);
     }
 
-    public function scopeAccessible(Builder $query, User $user): Builder
+    public function scopeAccessible(Builder $query, ?User $user): Builder
     {
+        if ($user === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
         if ($user->isSuperAdmin()) {
             return $query;
         }
@@ -66,5 +70,19 @@ class ProjectAccessService
             return str_contains(strtolower($project->name), $needle)
                 || str_contains(strtolower($project->ticket_prefix ?? ''), $needle);
         });
+    }
+
+    /**
+     * Users that can be picked as a board filter for the given project:
+     * everyone assigned to at least one of its tickets, ordered by name.
+     */
+    public function assignableUsers(Project $project): Collection
+    {
+        return User::query()
+            ->whereHas('assignedTickets', function (Builder $query) use ($project): void {
+                $query->where('tickets.project_id', $project->id);
+            })
+            ->orderBy('name')
+            ->get();
     }
 }

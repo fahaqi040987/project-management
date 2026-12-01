@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use App\Services\ProjectProgressService;
 use Carbon\Carbon;
 use Filament\Widgets\Widget;
@@ -41,11 +42,7 @@ class ProjectTimeline extends Widget
             $query->orderBy('start_date');
         }
 
-        if (! auth()->user()?->isSuperAdmin()) {
-            $query->whereHas('members', function ($query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
+        app(ProjectAccessService::class)->scopeAccessible($query, auth()->user());
 
         return $query->get();
     }
@@ -66,11 +63,7 @@ class ProjectTimeline extends Widget
             ->whereNotNull('start_date')
             ->whereNotNull('end_date');
 
-        if (! auth()->user()?->isSuperAdmin()) {
-            $query->whereHas('members', function ($query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
+        app(ProjectAccessService::class)->scopeAccessible($query, auth()->user());
 
         return [
             'all' => $query->count(),

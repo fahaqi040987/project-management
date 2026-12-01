@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Filament\Widgets\ChartWidget;
 
 class TicketsPerProjectChart extends ChartWidget
@@ -25,21 +26,10 @@ class TicketsPerProjectChart extends ChartWidget
 
     protected function getData(): array
     {
-        $user = auth()->user();
-        $isSuperAdmin = $user->isSuperAdmin();
-
-        // Query projects based on user role
-        $projectsQuery = Project::query()
-            ->withCount('tickets')
-            ->orderBy('name');
-
-        if (! $isSuperAdmin) {
-            $projectsQuery->whereHas('members', function ($query) use ($user) {
-                $query->where('users.id', $user->id);
-            });
-        }
-
-        $projects = $projectsQuery->get();
+        $projects = app(ProjectAccessService::class)
+            ->scopeAccessible(Project::query()->withCount('tickets'), auth()->user())
+            ->orderBy('name')
+            ->get();
 
         // Prepare data for chart
         $labels = $projects->pluck('name')->toArray();

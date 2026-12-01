@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\Project;
+use App\Models\Ticket;
+use App\Models\TicketStatus;
 use App\Models\User;
 use App\Services\ProjectAccessService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +37,23 @@ function projectAccessProject(string $name, ?string $prefix = null, ?string $pin
         'name' => $name,
         'ticket_prefix' => $prefix ?? strtoupper(substr($name, 0, 3)),
         'pinned_date' => $pinnedDate,
+    ]);
+}
+
+function projectTicketIn(Project $project): Ticket
+{
+    $status = TicketStatus::create([
+        'project_id' => $project->id,
+        'name' => 'To Do',
+        'sort_order' => 1,
+        'color' => '#6B7280',
+        'is_completed' => false,
+    ]);
+
+    return Ticket::create([
+        'project_id' => $project->id,
+        'ticket_status_id' => $status->id,
+        'name' => 'Scoped Ticket',
     ]);
 }
 
@@ -85,6 +105,12 @@ describe('ProjectAccessService - queries', function () {
         expect(projectAccessService()->scopeAccessible(Project::query(), $admin)->count())->toBe(2);
     });
 
+    it('returns nothing when there is no authenticated user', function () {
+        projectAccessProject('Hidden');
+
+        expect(projectAccessService()->scopeAccessible(Project::query(), null)->count())->toBe(0);
+    });
+
     it('orders accessible projects by pinned date then name', function () {
         $user = projectAccessUser();
         $unpinnedB = projectAccessProject('Bravo');
@@ -112,5 +138,54 @@ describe('ProjectAccessService - queries', function () {
             ->toBe(['Mobile App'])
             ->and(projectAccessService()->filterBySearch($projects, '')->count())->toBe(2)
             ->and(projectAccessService()->filterBySearch($projects, 'nothing')->count())->toBe(0);
+    });
+});
+
+describe('ProjectAccessService - assignable users', function () {
+    it('lists users assigned to the project tickets ordered by name', function () {
+        $project = projectAccessProject('Board');
+        $other = projectAccessProject('Other');
+
+        $zoe = projectAccessUser();
+        $zoe->update(['name' => 'Zoe']);
+        $adam = projectAccessUser();
+        $adam->update(['name' => 'Adam']);
+
+        $ticket = projectTicketIn($project);
+        $ticket->assignees()->attach([$zoe->id, $adam->id]);
+
+        $foreignTicket = projectTicketIn($other);
+        $foreignTicket->assignees()->attach(projectAccessUser()->id);
+
+        expect(projectAccessService()->assignableUsers($project)->pluck('name')->all())
+            ->toBe(['Adam', 'Zoe']);
+    });
+
+    it('returns an empty collection when the project has no assigned tickets', function () {
+        $project = projectAccessProject('Empty');
+
+        expect(projectAccessService()->assignableUsers($project))->toBeEmpty();
+    });
+});
+
+describe('ProjectResource - query scoping', function () {
+    it('scopes the resource query to member projects for regular users', function () {
+        $user = projectAccessUser();
+        $this->actingAs($user);
+
+        $mine = projectAccessProject('Mine');
+        $mine->members()->attach($user->id);
+        projectAccessProject('Theirs');
+
+        expect(ProjectResource::getEloquentQuery()->pluck('id')->all())->toBe([$mine->id]);
+    });
+
+    it('returns every project for super admins', function () {
+        $this->actingAs(projectAccessAdmin());
+
+        projectAccessProject('One');
+        projectAccessProject('Two');
+
+        expect(ProjectResource::getEloquentQuery()->count())->toBe(2);
     });
 });

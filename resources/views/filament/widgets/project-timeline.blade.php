@@ -79,14 +79,10 @@
                                         </h3>
                                         
                                         @php
-                                            $badgeColor = match($project['status']) {
-                                                'Completed' => 'success',
-                                                'Overdue' => 'danger',
-                                                'Approaching Deadline' => 'warning',
-                                                'In Progress' => 'primary',
-                                                'Not Started' => 'gray',
-                                                default => 'gray'
-                                            };
+                                            $statusColor = $project['status_color'] ?? null;
+                                            $badgeColor = is_string($statusColor) && str_starts_with($statusColor, '#')
+                                                ? \Filament\Support\Colors\Color::hex($statusColor)
+                                                : 'gray';
                                         @endphp
                                         
                                         <x-filament::badge :color="$badgeColor" size="sm">

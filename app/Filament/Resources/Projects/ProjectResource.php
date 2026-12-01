@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Projects;
 
-use App\Filament\Resources\ProjectResource\Pages;
 use App\Filament\Resources\Projects\Pages\CreateProject;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
@@ -10,9 +9,11 @@ use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\EpicsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\NotesRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\TicketCategoriesRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TicketsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TicketStatusesRelationManager;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -210,14 +211,7 @@ class ProjectResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
-
-        if (! auth()->user()?->isSuperAdmin()) {
-            $query->whereHas('members', function (Builder $query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
-
-        return $query;
+        return app(ProjectAccessService::class)
+            ->scopeAccessible(parent::getEloquentQuery(), auth()->user());
     }
 }

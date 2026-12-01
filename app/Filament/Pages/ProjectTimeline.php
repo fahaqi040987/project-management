@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Filament\Pages\Page;
 
 class ProjectTimeline extends Page
@@ -41,11 +42,7 @@ class ProjectTimeline extends Page
             ->whereNotNull('end_date')
             ->orderBy('start_date');
 
-        if (! auth()->user()?->isSuperAdmin()) {
-            $query->whereHas('members', function ($query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
+        app(ProjectAccessService::class)->scopeAccessible($query, auth()->user());
 
         return $query->get();
     }
@@ -89,11 +86,7 @@ class ProjectTimeline extends Page
             ->whereNotNull('start_date')
             ->whereNotNull('end_date');
 
-        if (! auth()->user()?->isSuperAdmin()) {
-            $allQuery->whereHas('members', function ($query) {
-                $query->where('users.id', auth()->id());
-            });
-        }
+        app(ProjectAccessService::class)->scopeAccessible($allQuery, auth()->user());
 
         return [
             'all' => $allQuery->count(),

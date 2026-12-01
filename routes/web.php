@@ -1,10 +1,10 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Livewire\ExternalLogin;
-use App\Livewire\ExternalDashboard;
 use App\Http\Controllers\Auth\GoogleController;
+use App\Livewire\ExternalDashboard;
+use App\Livewire\ExternalLogin;
 use App\Livewire\SubmitTicket;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');

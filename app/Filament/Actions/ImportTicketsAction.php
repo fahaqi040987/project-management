@@ -5,6 +5,7 @@ namespace App\Filament\Actions;
 use App\Exports\TicketTemplateExport;
 use App\Imports\TicketsImport;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -30,15 +31,9 @@ class ImportTicketsAction
                         Select::make('project_id')
                             ->label('Select Project')
                             ->options(function () {
-                                return Project::query()
-                                    ->whereHas('members', function ($query) {
-                                        $query->where('users.id', auth()->id());
-                                    })
-                                    ->orWhere(function ($query) {
-                                        if (auth()->user()->isSuperAdmin()) {
-                                            $query->whereRaw('1=1');
-                                        }
-                                    })
+                                return app(ProjectAccessService::class)
+                                    ->scopeAccessible(Project::query(), auth()->user())
+                                    ->orderBy('name')
                                     ->pluck('name', 'id')
                                     ->toArray();
                             })

@@ -7,7 +7,6 @@ use App\Filament\Actions\ExportTicketsAction;
 use App\Filament\Resources\Tickets\TicketResource;
 use App\Models\Project;
 use App\Models\Ticket;
-use App\Models\User;
 use App\Services\ProjectAccessService;
 use Exception;
 use Filament\Actions\Action;
@@ -171,11 +170,7 @@ class ProjectBoard extends Page
             return;
         }
 
-        $this->projectUsers = User::whereHas('assignedTickets', function ($query): void {
-            $query->where('tickets.project_id', $this->selectedProject->id);
-        })
-            ->orderBy('name')
-            ->get();
+        $this->projectUsers = app(ProjectAccessService::class)->assignableUsers($this->selectedProject);
     }
 
     public function updatedSelectedUserIds(): void

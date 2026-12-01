@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\TicketHistory;
+use App\Services\ProjectProgressService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -66,14 +67,7 @@ class RecentActivityTable extends BaseWidget
                     ->label('Status')
                     ->badge()
                     ->alignEnd()
-                    ->color(fn (TicketHistory $record): string => match ($record->status->name ?? '') {
-                        'To Do', 'Backlog' => 'gray',
-                        'In Progress', 'Doing' => 'warning',
-                        'Review', 'Testing' => 'info',
-                        'Done', 'Completed' => 'success',
-                        'Cancelled', 'Blocked' => 'danger',
-                        default => 'primary',
-                    }),
+                    ->color(fn (TicketHistory $record): string|array => app(ProjectProgressService::class)->badgeColor($record->status)),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([

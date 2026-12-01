@@ -7,10 +7,36 @@ namespace App\Services;
 use App\Models\Epic;
 use App\Models\Project;
 use App\Models\Ticket;
+use App\Models\TicketStatus;
 use Carbon\Carbon;
+use Filament\Support\Colors\Color;
 
 class ProjectProgressService
 {
+    /**
+     * Fallback palette for statuses stored without a usable color.
+     * Only the default/seeder names are listed here.
+     */
+    private const NAME_COLORS = [
+        'backlog' => 'gray',
+        'to do' => 'warning',
+        'todo' => 'warning',
+        'open' => 'warning',
+        'new' => 'warning',
+        'in progress' => 'info',
+        'doing' => 'info',
+        'review' => 'primary',
+        'testing' => 'info',
+        'done' => 'success',
+        'completed' => 'success',
+        'closed' => 'success',
+        'resolved' => 'success',
+        'cancelled' => 'danger',
+        'canceled' => 'danger',
+        'blocked' => 'danger',
+        'rejected' => 'danger',
+    ];
+
     public function percentage(Project $project): float
     {
         $totalTickets = $project->tickets()->count();
@@ -107,12 +133,16 @@ class ProjectProgressService
 
         $now = Carbon::now();
         $isOverdue = $now->gt($endDate);
+        $isNotStarted = $now->lt($startDate);
         $isNearDeadline = ! $isOverdue && $now->diffInDays($endDate) <= 7;
         $isNearlyComplete = $progress >= 0.8;
 
         if ($isOverdue) {
             $status = 'Overdue';
             $color = '#ef4444';
+        } elseif ($isNotStarted) {
+            $status = 'Not Started';
+            $color = '#6b7280';
         } elseif ($isNearlyComplete) {
             $status = 'Nearly Complete';
             $color = '#10b981';
@@ -128,10 +158,35 @@ class ProjectProgressService
             'status' => $status,
             'color' => $color,
             'is_overdue' => $isOverdue,
+            'is_not_started' => $isNotStarted,
             'progress' => $progress,
             'total_days' => $totalDays,
             'start_date' => $startDate,
             'end_date' => $endDate,
         ];
+    }
+
+    /**
+     * Filament badge color for a ticket status.
+     *
+     * The per-project `color` column wins, so custom status names (e.g. "Selesai")
+     * still render the color picked by the user. A hex value is returned as a
+     * Filament palette array; anything else falls back to the name map above.
+     *
+     * @return string|array<int, string>
+     */
+    public function badgeColor(?TicketStatus $status): string|array
+    {
+        if ($status === null) {
+            return 'gray';
+        }
+
+        $color = trim((string) $status->color);
+
+        if (preg_match('/^#[0-9a-f]{6}$/i', $color) === 1) {
+            return Color::hex($color);
+        }
+
+        return self::NAME_COLORS[strtolower(trim((string) $status->name))] ?? 'gray';
     }
 }

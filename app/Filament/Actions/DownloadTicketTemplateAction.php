@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Exports\TicketTemplateExport;
 use App\Models\Project;
+use App\Services\ProjectAccessService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -22,15 +23,9 @@ class DownloadTicketTemplateAction
                 Select::make('project_id')
                     ->label('Select Project')
                     ->options(function () {
-                        return Project::query()
-                            ->whereHas('members', function ($query) {
-                                $query->where('users.id', auth()->id());
-                            })
-                            ->orWhere(function ($query) {
-                                if (auth()->user()->isSuperAdmin()) {
-                                    $query->whereRaw('1=1'); // Show all projects for super admin
-                                }
-                            })
+                        return app(ProjectAccessService::class)
+                            ->scopeAccessible(Project::query(), auth()->user())
+                            ->orderBy('name')
                             ->pluck('name', 'id')
                             ->toArray();
                     })

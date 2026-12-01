@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\RelationManagers;
 
+use App\Services\ProjectProgressService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -53,13 +54,7 @@ class TicketsRelationManager extends RelationManager
                 TextColumn::make('status.name')
                     ->label('Status')
                     ->badge()
-                    ->color(fn ($record) => match ($record->status?->name) {
-                        'To Do' => 'warning',
-                        'In Progress' => 'info',
-                        'Review' => 'primary',
-                        'Done' => 'success',
-                        default => 'gray',
-                    })
+                    ->color(fn ($record) => app(ProjectProgressService::class)->badgeColor($record->status))
                     ->sortable(),
 
                 TextColumn::make('due_date')

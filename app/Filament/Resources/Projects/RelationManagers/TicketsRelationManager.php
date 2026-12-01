@@ -8,6 +8,7 @@ use App\Models\Epic;
 use App\Models\TicketPriority;
 use App\Models\TicketStatus;
 use App\Services\ProjectAccessService;
+use App\Services\ProjectProgressService;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -152,13 +153,7 @@ class TicketsRelationManager extends RelationManager
 
                 TextColumn::make('status.name')
                     ->badge()
-                    ->color(fn ($record) => match ($record->status?->name) {
-                        'To Do' => 'warning',
-                        'In Progress' => 'info',
-                        'Review' => 'primary',
-                        'Done' => 'success',
-                        default => 'gray',
-                    })
+                    ->color(fn ($record) => app(ProjectProgressService::class)->badgeColor($record->status))
                     ->sortable(),
 
                 TextColumn::make('epic.name')

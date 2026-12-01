@@ -4,7 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\HasShieldedVisibility;
 use App\Models\Project;
-use App\Models\Ticket;
+use App\Services\ProjectProgressService;
 use Carbon\Carbon;
 use Filament\Widgets\Widget;
 
@@ -128,9 +128,9 @@ class ProjectTimeline extends Widget
     protected function getViewData(): array
     {
         $projects = $this->getProjects();
-        $today = Carbon::today();
         $counts = $this->getTotalProjects();
         $timelineRange = $this->getTimelineRange();
+        $progressService = app(ProjectProgressService::class);
 
         $timelineData = [];
 
@@ -139,11 +139,9 @@ class ProjectTimeline extends Widget
                 continue;
             }
 
-            $startDate = Carbon::parse($project->start_date);
-            $endDate = Carbon::parse($project->end_date);
-            $totalDays = $startDate->diffInDays($endDate) + 1;
+            $timeline = $progressService->timelineStatus($project);
 
-            if ($endDate->lt($startDate)) {
+            if ($timeline['end_date']->lt($timeline['start_date'])) {
                 continue;
             }
 
@@ -151,76 +149,30 @@ class ProjectTimeline extends Widget
             $rangeStart = $timelineRange['start'];
             $totalRangeDays = $timelineRange['total_days'];
 
-            $startOffset = $rangeStart->diffInDays($startDate);
-            $endOffset = $rangeStart->diffInDays($endDate);
+            $startOffset = $rangeStart->diffInDays($timeline['start_date']);
+            $endOffset = $rangeStart->diffInDays($timeline['end_date']);
 
             $leftPercent = ($startOffset / $totalRangeDays) * 100;
             $widthPercent = (($endOffset - $startOffset + 1) / $totalRangeDays) * 100;
-
-            $pastDays = 0;
-            $remainingDays = 0;
-            $progressPercent = 0;
-
-            if ($today->lt($startDate)) {
-                $pastDays = 0;
-                $remainingDays = $totalDays;
-                $progressPercent = 0;
-            } elseif ($today->gt($endDate)) {
-                $pastDays = $totalDays;
-                $remainingDays = 0;
-                $progressPercent = 100;
-            } else {
-                $pastDays = $startDate->diffInDays($today);
-                $remainingDays = $today->diffInDays($endDate);
-                $progressPercent = ($pastDays / $totalDays) * 100;
-            }
-
-            $status = 'In Progress';
-            $statusColor = 'blue';
-
-            if ($today->gt($endDate)) {
-                $status = 'Completed';
-                $statusColor = 'green';
-            } elseif ($project->remaining_days <= 0) {
-                $status = 'Overdue';
-                $statusColor = 'red';
-            } elseif ($project->remaining_days <= 7) {
-                $status = 'Approaching Deadline';
-                $statusColor = 'yellow';
-            } elseif ($today->lt($startDate)) {
-                $status = 'Not Started';
-                $statusColor = 'gray';
-            }
-
-            // Get ticket statistics
-            $ticketStats = [
-                'total' => $project->tickets->count(),
-                'completed' => $project->tickets->filter(function ($ticket) {
-                    return $ticket->status && in_array(strtolower($ticket->status->name), ['done', 'completed', 'closed']);
-                })->count(),
-                'overdue' => $project->tickets->filter(function ($ticket) {
-                    return $ticket->due_date && Carbon::parse($ticket->due_date)->isPast();
-                })->count(),
-            ];
 
             $timelineData[] = [
                 'id' => $project->id,
                 'name' => $project->name,
                 'description' => $project->description,
-                'start_date' => $startDate->format('d/m/Y'),
-                'end_date' => $endDate->format('d/m/Y'),
-                'start_date_obj' => $startDate,
-                'end_date_obj' => $endDate,
-                'total_days' => $totalDays,
-                'past_days' => $pastDays,
-                'remaining_days' => $project->remaining_days,
-                'progress_percent' => round($progressPercent, 1),
-                'status' => $status,
-                'status_color' => $statusColor,
+                'start_date' => $timeline['start_date']->format('d/m/Y'),
+                'end_date' => $timeline['end_date']->format('d/m/Y'),
+                'start_date_obj' => $timeline['start_date'],
+                'end_date_obj' => $timeline['end_date'],
+                'total_days' => $timeline['total_days'],
+                'past_days' => (int) round($timeline['progress'] * $timeline['total_days']),
+                'remaining_days' => (int) Carbon::today()->diffInDays($timeline['end_date'], false),
+                'progress_percent' => round($timeline['progress'] * 100, 1),
+                'status' => $timeline['status'],
+                'status_color' => $timeline['color'],
                 'left_percent' => max(0, $leftPercent),
                 'width_percent' => min(100 - max(0, $leftPercent), $widthPercent),
-                'ticket_stats' => $ticketStats,
-                'tickets' => $project->tickets->map(function ($ticket) use ($rangeStart, $totalRangeDays) {
+                'ticket_stats' => $this->ticketStats($project, $progressService),
+                'tickets' => $project->tickets->map(function ($ticket) use ($rangeStart, $totalRangeDays, $progressService) {
                     if (! $ticket->due_date) {
                         return null;
                     }
@@ -237,7 +189,7 @@ class ProjectTimeline extends Widget
                         'status' => $ticket->status?->name ?? 'No Status',
                         'priority' => $ticket->priority?->name ?? 'No Priority',
                         'assignees' => $ticket->assignees->pluck('name')->join(', '),
-                        'is_overdue' => $dueDate->isPast(),
+                        'is_overdue' => $dueDate->isPast() && $progressService->bucket($ticket) !== 'completed',
                     ];
                 })->filter()->values(),
             ];
@@ -255,6 +207,24 @@ class ProjectTimeline extends Widget
             'counts' => $counts,
             'timeline_range' => $timelineRange,
             'today_percent' => ($timelineRange['start']->diffInDays(Carbon::today()) / $timelineRange['total_days']) * 100,
+        ];
+    }
+
+    /**
+     * @return array{total: int, completed: int, overdue: int}
+     */
+    private function ticketStats(Project $project, ProjectProgressService $progressService): array
+    {
+        return [
+            'total' => $project->tickets->count(),
+            'completed' => $project->tickets
+                ->filter(fn ($ticket): bool => $progressService->bucket($ticket) === 'completed')
+                ->count(),
+            'overdue' => $project->tickets
+                ->filter(fn ($ticket): bool => $ticket->due_date
+                    && Carbon::parse($ticket->due_date)->isPast()
+                    && $progressService->bucket($ticket) !== 'completed')
+                ->count(),
         ];
     }
 }

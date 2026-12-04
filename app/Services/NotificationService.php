@@ -12,6 +12,7 @@ use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Spatie\Permission\Models\Role;
 
 class NotificationService
 {
@@ -160,5 +161,42 @@ class NotificationService
                 'removed_by_name' => $removedBy->name,
             ],
         );
+    }
+
+    /**
+     * Beri tahu seluruh admin bahwa ada pendaftar baru yang menunggu verifikasi.
+     */
+    public function notifyNewUserRegistration(User $registeredUser): void
+    {
+        try {
+            $adminRoles = array_values(array_filter(
+                ['super_admin', 'admin'],
+                fn (string $role): bool => Role::query()->where('name', $role)->exists(),
+            ));
+
+            if ($adminRoles === []) {
+                return;
+            }
+
+            $admins = User::role($adminRoles)->get();
+
+            foreach ($admins as $admin) {
+                $this->persist(
+                    userId: $admin->id,
+                    type: 'user_registered',
+                    title: 'Pendaftar Baru',
+                    message: "{$registeredUser->name} ({$registeredUser->email}) mendaftar dan menunggu verifikasi email",
+                    data: [
+                        'registered_user_id' => $registeredUser->id,
+                        'registered_user_name' => $registeredUser->name,
+                        'registered_user_email' => $registeredUser->email,
+                    ],
+                );
+            }
+        } catch (Exception $e) {
+            Log::error('Failed to notify admins about new registration: '.$e->getMessage(), [
+                'user_id' => $registeredUser->id,
+            ]);
+        }
     }
 }

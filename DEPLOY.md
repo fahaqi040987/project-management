@@ -292,7 +292,13 @@ docker compose up -d --no-deps --build app queue
 | Asset URL masih `http://` | `APP_URL` salah | Pastikan `APP_URL=https://yourdomain.com` di `.env` |
 | Login redirect loop | Session/cookie issue | Cek `SESSION_DOMAIN` dan `APP_URL` di `.env` |
 | DB connection refused | `DB_HOST` salah | Harus `DB_HOST=db` (nama service docker) bukan `127.0.0.1` |
-| Email tidak terkirim | Queue worker mati | `docker compose restart queue` |
+| Email tidak terkirim | Queue worker mati | `docker compose restart app` (supervisor menjalankan `queue:work`) |
+| Email tidak terkirim | `MAIL_SCHEME` tidak cocok dengan port | Port 465 wajib `MAIL_SCHEME=smtps`; port 587 → `MAIL_SCHEME=null` |
+| Email ditolak/di-spam (Sumopod) | Domain pengirim belum diverifikasi / SPF-DKIM belum aktif | Verifikasi custom domain di Dashboard Sumopod → Communication → Email SMTP, lalu pastikan `MAIL_FROM_ADDRESS` memakai domain tersebut |
+| Email tidak terkirim | Kuota email Sumopod habis | Top up kuota, cek **Activity Log** di dashboard Sumopod |
+| Email tidak terkirim | `.env` baru belum terbaca | Entrypoint memakai `config:cache`: `docker compose up -d --force-recreate app` lalu `docker compose exec app php artisan queue:restart` |
+| User lama tidak bisa login (diminta verifikasi email) | Migration backfill belum jalan | `docker compose exec app php artisan migrate --force` |
+| Link verifikasi 403/expired | `APP_URL` belum domain https final | Set `APP_URL=https://domain-anda` lalu recreate container |
 | Permission denied di storage | Mount volume salah | `docker compose exec app chown -R www-data:www-data storage` |
 
 ---

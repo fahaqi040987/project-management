@@ -243,16 +243,33 @@ Configure email in `.env` file:
 # For development (log emails to file)
 MAIL_MAILER=log
 
-# For production (SMTP)
+# For production (Sumopod SMTP — lihat langkah lengkap di bawah)
 MAIL_MAILER=smtp
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=your-email@gmail.com
-MAIL_PASSWORD=your-app-password
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS=your-email@gmail.com
-MAIL_FROM_NAME="DewaKoding Project Management"
+MAIL_SCHEME=smtps                     # port 465 (implicit TLS). Port 587 → null
+MAIL_HOST=smtp.sumopod.com
+MAIL_PORT=465
+MAIL_USERNAME=your-smtp-username      # Dashboard Sumopod → Communication → Email SMTP
+MAIL_PASSWORD=your-smtp-password
+MAIL_FROM_ADDRESS="no-reply@btnprojectmanagement.my.id"
+MAIL_FROM_NAME="${APP_NAME}"
+MAIL_EHLO_DOMAIN="btnprojectmanagement.my.id"
 ```
+
+#### Mengirim email lewat Sumopod SMTP
+
+Sumopod menyediakan relay SMTP sendiri (tidak perlu memasang Postfix/mail server di VPS).
+
+1. Dashboard Sumopod → **Communication → Email SMTP** → aktifkan fitur & top up kuota (prepaid).
+2. **Create SMTP Credential** → copy `username` dan `password` (hanya tampil sekali).
+3. Tab **Custom Domain** → tambahkan domain pengirim (mis. `btnprojectmanagement.my.id`)
+   → pasang record DNS yang diberikan (MX + TXT SPF/DKIM/verifikasi) → **Verify DNS settings**.
+4. Isi `.env` seperti contoh di atas. Port **465 wajib** `MAIL_SCHEME=smtps`;
+   kalau memakai port **587**, set `MAIL_SCHEME=null` (STARTTLS otomatis).
+5. `MAIL_FROM_ADDRESS` **harus** memakai domain yang sudah terverifikasi, kalau tidak email ditolak/ditandai spam.
+6. Setelah mengubah `.env` di server: `docker compose up -d --force-recreate app && docker compose exec app php artisan queue:restart`
+   (entrypoint menjalankan `config:cache`, jadi container harus dibuat ulang).
+7. Uji kirim: `docker compose exec app php artisan tinker --execute="Mail::raw('tes', fn(\$m) => \$m->to('email-anda@contoh.com')->subject('Tes SMTP Sumopod'));"`
+   lalu cek **Activity Log** di dashboard Sumopod (status `delivered`/`bounced`).
 
 ### 2. Queue Configuration
 
@@ -309,11 +326,30 @@ php artisan queue:work --daemon --tries=3 --timeout=60
 ### 4. Email Notification Types
 
 The application sends email notifications for:
+- **Email Verification**: Sent on public registration (`/admin/register`) — user must click the link before entering the panel
 - **Project Assignment**: When a user is added to a project
 - **Comment Notifications**: When there are new comments on tickets
 - **Ticket Updates**: When ticket status changes
 
 **Note:** Make sure the queue worker is always running to process email notifications. Without the queue worker, emails will not be sent.
+
+## Registrasi & Verifikasi Email
+
+Registrasi publik tersedia di `/admin/register` dengan alur:
+
+1. User mendaftar (nama, email, password).
+2. Akun dibuat dengan role **`pending_user`** (tanpa permission apa pun) dan `email_verified_at = NULL`.
+3. Email verifikasi (Bahasa Indonesia, template brand) dikirim lewat queue — link bertanda tangan berlaku 60 menit.
+4. User **tidak bisa masuk panel** sebelum klik link; halaman verifikasi menyediakan tombol kirim ulang (rate limit 2/menit).
+5. Admin (role `super_admin`/`admin`) menerima notifikasi in-app "Pendaftar Baru" dan menaikkan role user lewat menu **Users**.
+
+Catatan:
+
+- User yang dibuat admin lewat menu **Users → Create** langsung ditandai terverifikasi.
+- Login Google (OAuth) juga langsung terverifikasi karena email sudah dibuktikan Google.
+- Migrasi `backfill_email_verified_at_for_existing_users` menandai user lama sebagai terverifikasi agar tidak ter-lockout saat fitur ini diaktifkan.
+- Kode terkait: `app/Filament/Pages/Auth/Register.php`, `app/Notifications/VerifyEmail.php`,
+  `resources/views/emails/verify-email.blade.php`, `app/Models/User.php`.
 
 ## License
 

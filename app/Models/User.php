@@ -2,20 +2,33 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyEmail;
 use Database\Factories\UserFactory;
+use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
+use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
+use Throwable;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmailContract
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, MustVerifyEmailTrait, Notifiable;
+
+    /**
+     * Role default untuk pendaftar publik (tanpa permission apa pun).
+     * Hak akses dinaikkan manual oleh admin lewat menu Users.
+     */
+    public const DEFAULT_REGISTRATION_ROLE = 'pending_user';
 
     /**
      * The attributes that are mass assignable.
@@ -104,8 +117,51 @@ class User extends Authenticatable implements FilamentUser
         return true;
     }
 
+    /**
+     * Kirim (atau kirim ulang) email verifikasi memakai link panel admin.
+     *
+     * Override trait MustVerifyEmail karena route default Laravel
+     * ("verification.verify") tidak terdaftar di aplikasi ini — Filament
+     * yang menyediakan route bertanda tangan (signed route) tersebut.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        if ($this->hasVerifiedEmail()) {
+            return;
+        }
+
+        try {
+            $notification = app(VerifyEmail::class);
+            $notification->url = Filament::getVerifyEmailUrl($this);
+
+            $this->notify($notification);
+        } catch (Throwable $e) {
+            Log::error('Gagal mengirim email verifikasi: '.$e->getMessage(), [
+                'user_id' => $this->getKey(),
+                'email' => $this->email,
+            ]);
+        }
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->hasRole('super_admin');
+    }
+
+    /**
+     * Satu-satunya tempat pemberian role default pendaftar publik.
+     * Dipakai oleh registrasi Filament maupun pendaftaran via Google.
+     */
+    public function assignDefaultRegistrationRole(): void
+    {
+        try {
+            Role::findOrCreate(self::DEFAULT_REGISTRATION_ROLE);
+
+            $this->assignRole(self::DEFAULT_REGISTRATION_ROLE);
+        } catch (Throwable $e) {
+            Log::error('Gagal menetapkan role default pendaftar: '.$e->getMessage(), [
+                'user_id' => $this->getKey(),
+            ]);
+        }
     }
 }

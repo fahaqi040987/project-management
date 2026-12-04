@@ -20,7 +20,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Filament memakai app(VerifyEmail::class) saat mengirim email verifikasi.
+        // Bind ke subclass kita agar memakai template brand berbahasa Indonesia.
+        $this->app->bind(
+            \Filament\Auth\Notifications\VerifyEmail::class,
+            \App\Notifications\VerifyEmail::class,
+        );
     }
 
     /**

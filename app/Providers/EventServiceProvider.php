@@ -39,10 +39,21 @@ class EventServiceProvider extends ServiceProvider
     }
 
     /**
-     * Determine if events and listeners should be automatically discovered.
+     * Determine if events should be automatically discovered.
      */
     public function shouldDiscoverEvents(): bool
     {
         return false;
+    }
+
+    /**
+     * Laravel 12 sudah mendaftarkan Illuminate\Foundation\Support\Providers\EventServiceProvider
+     * secara otomatis (Application::configure()->withEvents()) dan provider itu juga memasang
+     * listener SendEmailVerificationNotification. Karena provider ini adalah subclass-nya,
+     * tanpa override listener tersebut terdaftar DUA kali dan user menerima 2 email verifikasi.
+     */
+    protected function configureEmailVerification()
+    {
+        //
     }
 }

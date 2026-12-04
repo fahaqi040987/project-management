@@ -41,6 +41,11 @@ class RoleSeeder extends Seeder
         $admin = Role::firstOrCreate(['name' => 'admin']);
         $member = Role::firstOrCreate(['name' => 'member']);
 
+        // Role untuk pendaftar publik: tanpa permission sama sekali.
+        // Akses dinaikkan manual oleh admin setelah pendaftar diverifikasi.
+        $pendingUser = Role::firstOrCreate(['name' => User::DEFAULT_REGISTRATION_ROLE]);
+        $pendingUser->syncPermissions([]);
+
         // super_admin: semua permission
         $superAdmin->syncPermissions(Permission::all());
 
@@ -60,7 +65,7 @@ class RoleSeeder extends Seeder
         })->get();
         $member->syncPermissions($memberPermissions);
 
-        // Otomatis assign role member ke user baru (hanya contoh, implementasi production sebaiknya di observer User::created)
-        // User::whereDoesntHave('roles')->update(['role_id' => $member->id]);
+        // Assign role ke user baru ditangani di App\Filament\Pages\Auth\Register
+        // (role default: User::DEFAULT_REGISTRATION_ROLE) dan GoogleController.
     }
 }

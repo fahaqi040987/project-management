@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
 class GoogleController extends Controller
@@ -33,6 +35,8 @@ class GoogleController extends Controller
             if ($existingUser) {
                 $existingUser->update([
                     'google_id' => $googleUser->id,
+                    // Email sudah dibuktikan Google, jadi tidak perlu verifikasi manual.
+                    'email_verified_at' => $existingUser->email_verified_at ?? now(),
                 ]);
                 Auth::login($existingUser);
 
@@ -43,14 +47,20 @@ class GoogleController extends Controller
                 'name' => $googleUser->name,
                 'email' => $googleUser->email,
                 'google_id' => $googleUser->id,
-                'password' => null,
+                // Kolom password NOT NULL, dan user ini login lewat Google.
+                'password' => Str::random(40),
+                'email_verified_at' => now(),
             ]);
+
+            $newUser->assignDefaultRegistrationRole();
 
             Auth::login($newUser);
 
             return redirect()->intended('/admin');
 
         } catch (Exception $e) {
+            Log::error('Google authentication failed: '.$e->getMessage());
+
             return redirect('/admin/login')->with('error', 'Something went wrong with Google authentication.');
         }
     }

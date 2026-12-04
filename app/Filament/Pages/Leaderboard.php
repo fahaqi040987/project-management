@@ -35,6 +35,19 @@ class Leaderboard extends Page implements HasForms
 
     public int $topCount = 10; // Number of top contributors to show
 
+    /**
+     * Leaderboard menampilkan data seluruh user (lintas project), jadi hanya
+     * untuk pengguna yang memang boleh melihat semua tiket. Pendaftar publik
+     * (role pending_user) tidak punya permission ini.
+     */
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null
+            && ($user->isSuperAdmin() || $user->can('view_any_ticket'));
+    }
+
     public function getSubheading(): ?string
     {
         return 'Top contributors ranked by their overall activity and engagement';
